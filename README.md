@@ -65,6 +65,16 @@ ollama pull llama3.1
 python main.py
 ```
 
+### Windows exe
+
+```bash
+python -m pip install pyinstaller
+python -m PyInstaller DiaStudio.spec
+```
+
+A kész `dist/DiaStudio.exe` önálló: a `.env`, a `projects/` és az `exports/` az
+exe mellett jön létre, így a beállítások és a munkák megmaradnak.
+
 ## Felület
 
 ```
