@@ -75,6 +75,16 @@ python -m PyInstaller DiaStudio.spec
 A kész `dist/DiaStudio.exe` önálló: a `.env`, a `projects/` és az `exports/` az
 exe mellett jön létre, így a beállítások és a munkák megmaradnak.
 
+A csomagolt build exportjai ablak nélkül is ellenőrizhetők:
+
+```bash
+.\dist\DiaStudio.exe --export-selftest
+```
+
+Ez PPTX, PDF és HTML mintát exportál (alapból `exports/selftest/`), és a
+`selftest.txt` jelentésben OK/HIBA sorokban írja le az eredményt; a kilépési
+kód hiba esetén 1.
+
 ## Felület
 
 ```
