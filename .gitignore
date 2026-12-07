@@ -1,0 +1,19 @@
+# Titkok – soha ne kerüljenek verziókezelésbe
+.env
+
+# Generált tartalom
+assets/images/
+assets/placeholders/
+exports/
+projects/
+settings.json
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+build/
+dist/
+*.egg-info/

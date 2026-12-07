@@ -1,0 +1,17 @@
+# DiaStudio – minimál diasor-készítő
+# Telepítés:  python -m pip install -r requirements.txt
+
+PySide6>=6.6          # asztali felület
+pydantic>=2.6         # modellek és validáció
+Pillow>=10.2          # képoptimalizálás, placeholder, PDF fallback
+requests>=2.31        # Ollama + kép API-k
+python-dotenv>=1.0    # .env beállítások
+python-pptx>=0.6.23   # PPTX export
+
+# Tesztek
+pytest>=8.0
+
+# Opcionális: vektoros PDF export.
+# Ha nincs telepítve, a PDF exportáló automatikusan a Pillow-alapú
+# raszteres fallbackre vált (lásd README).
+# weasyprint>=61
