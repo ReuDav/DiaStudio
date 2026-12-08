@@ -15,7 +15,7 @@ from PIL import Image, ImageDraw, ImageOps
 from ..models import Deck, Layout, Slide
 from ..templates.themes import SlidePalette, Theme, slide_palette
 from ..utils import find_font, hex_to_rgb
-from .common import ExportResult
+from .common import ExportResult, write_pdf
 from .html_exporter import build_document
 
 PAGE_W, PAGE_H = 1280, 720
@@ -31,19 +31,9 @@ def export_pdf(deck: Deck, destination: str | Path, theme: Theme) -> ExportResul
         destination = destination.with_suffix(".pdf")
     destination.parent.mkdir(parents=True, exist_ok=True)
 
-    html_note = ""
-    try:
-        from weasyprint import HTML  # type: ignore[import-not-found]
-
-        document = build_document(deck, theme, print_mode=True)
-        HTML(string=document, base_url=str(destination.parent)).write_pdf(str(destination))
-        if destination.is_file() and destination.stat().st_size > 0:
-            return ExportResult(path=destination, engine="weasyprint")
-        html_note = "A WeasyPrint üres fájlt adott"
-    except ImportError:
-        html_note = "A weasyprint nincs telepítve"
-    except Exception as exc:  # GTK hiány, betűtípus-hiba, stb.
-        html_note = f"A WeasyPrint nem használható ({exc.__class__.__name__})"
+    error = write_pdf(build_document(deck, theme, print_mode=True), destination)
+    if error is None:
+        return ExportResult(path=destination, engine="weasyprint")
 
     try:
         _raster_pdf(deck, destination, theme)
@@ -53,10 +43,7 @@ def export_pdf(deck: Deck, destination: str | Path, theme: Theme) -> ExportResul
     return ExportResult(
         path=destination,
         engine="pillow",
-        note=(
-            f"{html_note}, ezért raszteres PDF készült (Pillow). "
-            "A szöveg nem másolható; vektoros PDF-hez telepítsd: pip install weasyprint"
-        ),
+        note=f"{error}, ezért raszteres PDF készült (Pillow); a szöveg nem másolható.",
     )
 
 

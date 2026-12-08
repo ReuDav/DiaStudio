@@ -19,6 +19,8 @@ from slidestudio.exporters import (
     selected_question_count,
     slide_minutes,
 )
+import slidestudio.exporters.handout_exporter as handout_exporter
+import slidestudio.exporters.quiz_exporter as quiz_exporter
 from slidestudio.images import create_placeholder
 from slidestudio.models import Deck, Layout, Slide
 from slidestudio.quality import check_deck
@@ -57,6 +59,17 @@ def deck(tmp_path):
             Slide(title="Köszönöm a figyelmet", layout=Layout.CLOSING),
         ],
     )
+
+
+@pytest.fixture()
+def html_export(monkeypatch):
+    """WeasyPrint helyett HTML készül, így a tananyag-csomag tartalma olvasható."""
+
+    def unavailable(document, destination):
+        return "A weasyprint nincs telepítve (teszt)"
+
+    monkeypatch.setattr(handout_exporter, "write_pdf", unavailable)
+    monkeypatch.setattr(quiz_exporter, "write_pdf", unavailable)
 
 
 def test_html_export_onallo_dokumentum(deck, tmp_path):
@@ -301,7 +314,7 @@ def test_tananyag_export_tanar_es_diak(deck, tmp_path):
     assert "@page" in student_text
 
 
-def test_tananyag_csomag_egy_mappaba(deck, tmp_path):
+def test_tananyag_csomag_egy_mappaba(deck, tmp_path, html_export):
     deck.slides[1].questions = ["Mi az első pont?"]
     deck.slides[1].answers = ["Az első pont a bevezetés."]
 
@@ -313,18 +326,14 @@ def test_tananyag_csomag_egy_mappaba(deck, tmp_path):
     assert any(name.endswith(".pptx") for name in names)
     assert any("tanari-jegyzet" in name for name in names)
     assert any("tanulo-kivonat" in name for name in names)
-    assert any("kerdesbank-tanar" in name for name in names)
-    assert any("kerdesbank-tanulo" in name for name in names)
 
-    # A csomag kérdésbankja ugyanazt a tartalmat adja, mint a külön export.
     quiz = next(result for result in results if "kerdesbank-tanar" in result.path.name)
-    quiz_text = quiz.path.read_text(encoding="utf-8")
-    assert "Mi az első pont?" in quiz_text
-    assert "Az első pont a bevezetés." in quiz_text
-    student_quiz = next(
-        result for result in results if "kerdesbank-tanulo" in result.path.name
-    )
-    student_text = student_quiz.path.read_text(encoding="utf-8")
+    text = quiz.path.read_text(encoding="utf-8")
+    assert "Mi az első pont?" in text
+    assert "Az első pont a bevezetés." in text
+
+    student = next(result for result in results if "kerdesbank-tanulo" in result.path.name)
+    student_text = student.path.read_text(encoding="utf-8")
     assert "Mi az első pont?" in student_text
     assert "Az első pont a bevezetés." not in student_text
 
@@ -416,7 +425,7 @@ def test_kerdesbank_minden_kikapcsolva():
     assert '<section class="slide">' not in document
 
 
-def test_tananyag_csomag_a_valogatast_hasznalja(deck, tmp_path):
+def test_tananyag_csomag_a_valogatast_hasznalja(deck, tmp_path, html_export):
     deck.slides[1].questions = ["Mi az első pont?", "Mi a második?"]
     deck.slides[1].answers = ["Az első pont a bevezetés.", "A második pont a folytatás."]
     deck.slides[1].in_quiz = [False, True]

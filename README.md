@@ -83,7 +83,29 @@ A csomagolt build exportjai ablak nélkül is ellenőrizhetők:
 
 Ez PPTX, PDF és HTML mintát exportál (alapból `exports/selftest/`), és a
 `selftest.txt` jelentésben OK/HIBA sorokban írja le az eredményt; a kilépési
-kód hiba esetén 1.
+kód hiba esetén 1. A jelentés a PDF-nél megmondja, melyik motor készítette:
+`weasyprint` = vektoros, másolható szöveg, `pillow` = raszteres tartalék.
+
+A vektoros PDF-hez a WeasyPrint Pango/cairo könyvtárait igényli. A build ezeket
+MSYS2 UCRT64-ból (`C:/msys64/ucrt64`, felülírás: `DIASTUDIO_GTK_DIR`) csomagolja
+az exe-be, de nem a gép pillanatnyi állapota szerint: a `gtk_dlls.txt` rögzített
+lista (fájlnév és méret) adja a csomagolt DLL-készletet, így minden gépen ugyanaz
+a termék készül. Ha a GTK-mappa hiányzik, vagy készlete eltér a listától (hiányzó,
+ismeretlen vagy más méretű DLL), a build egyértelmű magyar hibával leáll.
+
+Raszteres PDF-fallbackkel készülő (vektoros PDF nélküli) exe szándékos
+építéséhez:
+
+```bash
+DIASTUDIO_ALLOW_RASTER_BUILD=1 python -m PyInstaller DiaStudio.spec
+```
+
+A rögzített lista ellenőrzése és – MSYS2-frissítés utáni, tudatos – újraírása:
+
+```bash
+python gtk_bundle.py                     # ellenőrzés, hiba esetén 1-es kilépés
+python gtk_bundle.py --write-manifest    # a gép készletéből újraírja a listát
+```
 
 ## Felület
 

@@ -1,12 +1,27 @@
 # -*- mode: python ; coding: utf-8 -*-
+"""Fagyasztott build.
 
+A vektoros PDF-hez (WeasyPrint) Pango/cairo DLL-ek kellenek. Az exe-be nem a
+gép pillanatnyi MSYS2-állapota kerül, hanem a ``gtk_dlls.txt`` rögzített
+készlete (lásd ``gtk_bundle.py``). Ha a GTK-mappa hiányzik vagy eltér a
+rögzített listától, a build leáll; szándékos, raszteres PDF-fallbackkel
+készülő exe-hez: ``DIASTUDIO_ALLOW_RASTER_BUILD=1``.
+"""
+
+import sys
+
+sys.path.insert(0, SPECPATH)
+
+import gtk_bundle  # noqa: E402  (a spec mappájából)
+
+gtk_binaries, gtk_datas = gtk_bundle.build_lists()
 
 a = Analysis(
     ['main.py'],
     pathex=[],
-    binaries=[],
-    datas=[],
-    hiddenimports=[],
+    binaries=gtk_binaries,
+    datas=gtk_datas,
+    hiddenimports=['weasyprint'],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],

@@ -1,0 +1,35 @@
+# A DiaStudio exe-be csomagolt Pango/cairo DLL-ek rögzített készlete.
+# Formátum: fájlnév méret-bájtban
+# Frissítés csak tudatosan, MSYS2-frissítés után:
+#   python gtk_bundle.py --write-manifest
+libbrotlicommon.dll 140697
+libbrotlidec.dll 60224
+libbz2-1.dll 107741
+libcairo-2.dll 1244446
+libcairo-gobject-2.dll 31536
+libdatrie-1.dll 35223
+libexpat-1.dll 246931
+libffi-8.dll 33620
+libfontconfig-1.dll 505218
+libfreetype-6.dll 808305
+libfribidi-0.dll 153053
+libgcc_s_seh-1.dll 150025
+libgio-2.0-0.dll 1920588
+libglib-2.0-0.dll 1568604
+libgmodule-2.0-0.dll 23440
+libgobject-2.0-0.dll 356635
+libgraphite2.dll 167857
+libharfbuzz-0.dll 1949817
+libiconv-2.dll 1139262
+libintl-8.dll 298164
+libpango-1.0-0.dll 435180
+libpangocairo-1.0-0.dll 82317
+libpangoft2-1.0-0.dll 111100
+libpangowin32-1.0-0.dll 109864
+libpcre2-8-0.dll 706022
+libpixman-1-0.dll 737775
+libpng16-16.dll 254777
+libstdc++-6.dll 2659194
+libthai-0.dll 71780
+libwinpthread-1.dll 73308
+libz-1.dll 148154

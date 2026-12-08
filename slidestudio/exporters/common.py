@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import base64
 import html
+import os
 import re
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -28,6 +30,41 @@ class ExportResult:
 
 def escape(text: str) -> str:
     return html.escape(text or "", quote=True)
+
+
+# ---------- vektoros PDF (WeasyPrint) ----------
+
+_NO_WEASYPRINT = "A weasyprint nincs telepítve (pip install weasyprint)"
+
+
+def _prepare_pango() -> None:
+    """A fagyasztott build saját Pango-DLL-jeit és fontconfig-ját használja."""
+    bundle = getattr(sys, "_MEIPASS", None)
+    if not bundle:
+        return
+    fonts = Path(bundle) / "etc" / "fonts"
+    os.environ.setdefault("FONTCONFIG_PATH", str(fonts))
+    os.environ.setdefault("FONTCONFIG_FILE", str(fonts / "fonts.conf"))
+
+
+def write_pdf(document: str, destination: Path) -> str | None:
+    """HTML dokumentumból PDF a WeasyPrint-tel.
+
+    Siker esetén ``None``, különben a hiba magyar leírása (a hívó dönt a
+    tartalékról: raszteres PDF vagy nyomtatható HTML).
+    """
+    _prepare_pango()
+    try:
+        from weasyprint import HTML  # type: ignore[import-not-found]
+
+        HTML(string=document, base_url=str(destination.parent)).write_pdf(str(destination))
+    except ImportError:
+        return _NO_WEASYPRINT
+    except Exception as exc:  # GTK hiány, betűtípus-hiba, stb.
+        return f"A WeasyPrint nem használható ({exc.__class__.__name__})"
+    if destination.is_file() and destination.stat().st_size > 0:
+        return None
+    return "A WeasyPrint nem írt fájlt"
 
 
 def image_mime(path: Path) -> str:

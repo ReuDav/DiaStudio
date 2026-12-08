@@ -11,7 +11,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from ..models import Deck
-from .common import ExportResult, escape, safe_filename
+from .common import ExportResult, escape, safe_filename, write_pdf
 
 _KICKER = {True: "Kérdésbank · tanári példány", False: "Kérdésbank · tanulói példány"}
 
@@ -183,20 +183,9 @@ def export_quiz(
     document = build_quiz(deck, teacher=teacher)
 
     if destination.suffix.lower() == ".pdf":
-        reason = "A WeasyPrint nem használható"
-        try:
-            from weasyprint import HTML  # type: ignore[import-not-found]
-
-            HTML(string=document, base_url=str(destination.parent)).write_pdf(
-                str(destination)
-            )
-            if destination.is_file() and destination.stat().st_size > 0:
-                return ExportResult(path=destination, engine="weasyprint")
-            reason = "A WeasyPrint üres fájlt adott"
-        except ImportError:
-            reason = "A weasyprint nincs telepítve"
-        except Exception as exc:  # GTK hiány, betűtípus-hiba, stb.
-            reason = f"A WeasyPrint nem használható ({exc.__class__.__name__})"
+        error = write_pdf(document, destination)
+        if error is None:
+            return ExportResult(path=destination, engine="weasyprint")
 
         fallback = destination.with_suffix(".html")
         fallback.write_text(document, encoding="utf-8")
@@ -204,7 +193,7 @@ def export_quiz(
             path=fallback,
             engine="html",
             note=(
-                f"{reason}, ezért nyomtatható HTML készült ({fallback.name}). "
+                f"{error}, ezért nyomtatható HTML készült ({fallback.name}). "
                 "Böngészőből Ctrl+P-vel PDF-be nyomtatható."
             ),
         )
