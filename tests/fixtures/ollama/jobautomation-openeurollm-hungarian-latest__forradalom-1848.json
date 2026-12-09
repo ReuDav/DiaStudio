@@ -1,0 +1,196 @@
+{
+  "case": "forradalom-1848",
+  "model": "jobautomation/OpenEuroLLM-Hungarian:latest",
+  "model_digest": "590af52ab4cd",
+  "recorded_at": "2026-12-08T13:17:48+00:00",
+  "request": {
+    "topic": "Az 1848–49-es forradalom okai és céljai",
+    "outline": "A reformkor eredményei és a bécsi kormány ellenállása.\nAz 1848. márciusi események Pest-Budán.\nAz áprilisi törvények és a felelős kormány.\nA horvát és szerb felkelések, a polgárháború kialakulása.\nAz osztrák ellentámadás és a függetlenségi háború.\nOkok, célok, következmények összehasonlítása.",
+    "slide_count": 6,
+    "language": "hu",
+    "audience": "7. évfolyam, történelem",
+    "lesson_minutes": 45,
+    "purpose": "ismetles"
+  },
+  "prompt_sha256": "122f6cde7720934b4fed67fecdb60772c4499b8dcdf7e105476f24dd00b4f80b",
+  "attempts": 1,
+  "duration_s": 197.5,
+  "metrics": {
+    "slides": 6,
+    "requested": 6,
+    "layouts": [
+      "title",
+      "image_right",
+      "content",
+      "section",
+      "quote",
+      "closing"
+    ],
+    "layout_histogram": {
+      "title": 1,
+      "image_right": 1,
+      "content": 1,
+      "section": 1,
+      "quote": 1,
+      "closing": 1
+    },
+    "max_bullets": 1,
+    "avg_bullets": 1.0,
+    "max_bullet_words": 4,
+    "avg_bullet_words": 3.2,
+    "max_slide_chars": 56,
+    "notes_ratio": 1.0,
+    "image_query_ratio": 1.0,
+    "empty_titles": 0,
+    "content_without_bullets": 0
+  },
+  "raw": "{\"title\": \"Az 1848–49-es Forradalom: Okok és Célok\",\"subtitle\": \"Egy rövid összefoglaló a 7. évfolyam számára\",\"slides\": [{\"title\": \"Reformkor és Ellenállás\",\"bullets\": [\"Reformkori elvárások teljesültek.\"],  \"notes\": \"Röviden emlékeztess a reformkor eredményeire, majd mutasd be a bécsi kormány ellenkezését.\", \"layout\": \"section\", \"image_query\": \"historical timeline illustration\"}, {\"title\": \"A Márciusi Forradalom\",\"bullets\": [\"Pest-Budán utcai harcok.\"],  \"notes\": \"Fókuszban a március 15-ei események, a diákok számára érthető módon.\", \"layout\": \"image_right\", \"image_query\": \"hungarian revolution march\"}, {\"title\": \"Áprilisi Törvények\",\"bullets\": [\"Felelős kormány alakul.\"],  \"notes\": \"Magyarázd el, mit jelent a felelős kormány és miért volt fontos ez az intézkedés.\", \"layout\": \"content\", \"image_query\": \"hungarian parliament building\"}, {\"title\": \"Polgárháború\",\"bullets\": [\"Horvát és szerb felkelések.\"],  \"notes\": \"Mutasd be a belső konfliktusokat, amelyek megnehezítették a forradalom sikerét.\", \"layout\": \"section\", \"image_query\": \"historical map europe\"}, {\"title\": \"Osztrák Ellentámadás\",\"bullets\": [\"Függetlenségi háború kezdete.\"],  \"notes\": \"Magyarázd el, miért kellett osztrák segítséget hívni és mi történt a függetlenségi háború során.\", \"layout\": \"quote\", \"image_query\": \"battle scene painting\"}, {\"title\": \"Összegzés\",\"bullets\": [\"Okok: Reformkor, ellenállás.\"],  \"notes\": \"Foglaljuk össze a legfontosabb okokat, célokat és rövid következményeket. Hozzájáruló tényezők felidézése.\", \"layout\": \"closing\", \"image_query\": \"historical flags waving\"}]}",
+  "deck": {
+    "title": "Az 1848–49-es Forradalom: Okok és Célok",
+    "subtitle": "Egy rövid összefoglaló a 7. évfolyam számára",
+    "author": "",
+    "audience": "7. évfolyam, történelem",
+    "lesson_minutes": 45,
+    "purpose": "ismetles",
+    "slides": [
+      {
+        "title": "Reformkor és Ellenállás",
+        "bullets": [
+          "Reformkori elvárások teljesültek."
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "Röviden emlékeztess a reformkor eredményeire, majd mutasd be a bécsi kormány ellenkezését.",
+        "layout": "title",
+        "minutes": 0,
+        "image_query": "historical timeline illustration",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "A Márciusi Forradalom",
+        "bullets": [
+          "Pest-Budán utcai harcok."
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "Fókuszban a március 15-ei események, a diákok számára érthető módon.",
+        "layout": "image_right",
+        "minutes": 0,
+        "image_query": "hungarian revolution march",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "Áprilisi Törvények",
+        "bullets": [
+          "Felelős kormány alakul."
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "Magyarázd el, mit jelent a felelős kormány és miért volt fontos ez az intézkedés.",
+        "layout": "content",
+        "minutes": 0,
+        "image_query": "hungarian parliament building",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "Polgárháború",
+        "bullets": [
+          "Horvát és szerb felkelések."
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "Mutasd be a belső konfliktusokat, amelyek megnehezítették a forradalom sikerét.",
+        "layout": "section",
+        "minutes": 0,
+        "image_query": "historical map europe",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "Osztrák Ellentámadás",
+        "bullets": [
+          "Függetlenségi háború kezdete."
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "Magyarázd el, miért kellett osztrák segítséget hívni és mi történt a függetlenségi háború során.",
+        "layout": "quote",
+        "minutes": 0,
+        "image_query": "battle scene painting",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "Összegzés",
+        "bullets": [
+          "Okok: Reformkor, ellenállás."
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "Foglaljuk össze a legfontosabb okokat, célokat és rövid következményeket. Hozzájáruló tényezők felidézése.",
+        "layout": "closing",
+        "minutes": 0,
+        "image_query": "historical flags waving",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      }
+    ]
+  }
+}

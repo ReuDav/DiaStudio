@@ -111,20 +111,25 @@ class DeckGenerator:
                 first_error = exc
                 continue
 
-            if not deck.title or deck.title == "Névtelen diasor":
-                deck.title = request.topic.strip() or deck.title
-            outline_lines = _outline_lines(request.outline)
-            deck = ensure_slide_count(deck, request.slide_count, outline_lines)
-            _ensure_title_slide(deck, request)
-            deck.audience = request.audience.strip()
-            deck.lesson_minutes = max(1, int(request.lesson_minutes or 45))
-            deck.purpose = normalize_purpose(request.purpose)
-            return deck
+            return finalize_deck(deck, request)
 
         raise OllamaError(
             "Az LLM válasza nem dolgozható fel diává. "
             f"Részlet: {first_error}. Próbáld újra, vagy adj egyszerűbb vázlatot."
         )
+
+
+def finalize_deck(deck: Deck, request: GenerationRequest) -> Deck:
+    """A kész válaszból lett diasor a kéréshez igazítása (diaszám, címdia, kontextus)."""
+    if not deck.title or deck.title == "Névtelen diasor":
+        deck.title = request.topic.strip() or deck.title
+    outline_lines = _outline_lines(request.outline)
+    deck = ensure_slide_count(deck, request.slide_count, outline_lines)
+    _ensure_title_slide(deck, request)
+    deck.audience = request.audience.strip()
+    deck.lesson_minutes = max(1, int(request.lesson_minutes or 45))
+    deck.purpose = normalize_purpose(request.purpose)
+    return deck
 
 
 def _repair_prompt(original: str, error: Exception | None) -> str:
@@ -312,5 +317,6 @@ __all__ = [
     "SlideEditRequest",
     "build_prompt",
     "build_slide_prompt",
+    "finalize_deck",
     "generate_deck",
 ]

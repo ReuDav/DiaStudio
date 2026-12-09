@@ -1,0 +1,202 @@
+{
+  "case": "elsofoku-egyenlet",
+  "model": "llama3.1:8b",
+  "model_digest": "46e0c10c039e",
+  "recorded_at": "2026-12-08T12:56:46+00:00",
+  "request": {
+    "topic": "Elsőfokú egyenletek megoldása",
+    "outline": "Mérlegelv: ugyanazt a műveletet mindkét oldalon.\nKitüntetett esetek: nincs megoldás, végtelen sok megoldás.\nZárójelfelbontás és törtes egyenletek.\nEllenőrzés behelyettesítéssel.",
+    "slide_count": 6,
+    "language": "hu",
+    "audience": "8. évfolyam, matematika",
+    "lesson_minutes": 45,
+    "purpose": "gyakorlas"
+  },
+  "prompt_sha256": "d8c88b4453c91fb9b71e342b73970379188d0bf3b89be4c817765abeb35d4c77",
+  "attempts": 1,
+  "duration_s": 127.1,
+  "metrics": {
+    "slides": 6,
+    "requested": 6,
+    "layouts": [
+      "title",
+      "content",
+      "image_left",
+      "image_right",
+      "quote",
+      "closing"
+    ],
+    "layout_histogram": {
+      "title": 1,
+      "content": 1,
+      "image_left": 1,
+      "image_right": 1,
+      "quote": 1,
+      "closing": 1
+    },
+    "max_bullets": 3,
+    "avg_bullets": 2.0,
+    "max_bullet_words": 5,
+    "avg_bullet_words": 3.4,
+    "max_slide_chars": 107,
+    "notes_ratio": 1.0,
+    "image_query_ratio": 1.0,
+    "empty_titles": 0,
+    "content_without_bullets": 0
+  },
+  "raw": "{\n  \"title\": \"Elsőfokú Egyenletek Megoldása\",\n  \"subtitle\": \"Mérlegelv és Zárójelfelbontás\",\n  \"slides\": [\n    {\n      \"title\": \"Mérlegelv\",\n      \"bullets\": [\n        \"Ugyanazt a műveletet mindkét oldalon\",\n        \"Pozitív és negatív számok kezelése\",\n        \"Hasonló szótagok összevonása\"\n      ],\n      \"notes\": \"Mérlegelv: a műveletet mindkét oldalon végrehajtjuk.\",\n      \"layout\": \"title | section\",\n      \"image_query\": \"math problems\"\n    },\n    {\n      \"title\": \"Kitüntetett Esetek\",\n      \"bullets\": [\n        \"Nincs megoldás\",\n        \"Végtelen sok megoldás\"\n      ],\n      \"notes\": \"A kitüntetett esetekben nem lehet megoldást találni.\",\n      \"layout\": \"content\",\n      \"image_query\": \"math concepts\"\n    },\n    {\n      \"title\": \"Zárójelfelbontás\",\n      \"bullets\": [\n        \"Törtes egyenletek felbontása\",\n        \"Zárójelek közötti számok kezelése\"\n      ],\n      \"notes\": \"A zárójelek közötti számokat ki kell bontani.\",\n      \"layout\": \"image_left\",\n      \"image_query\": \"math formulas\"\n    },\n    {\n      \"title\": \"Törtes Egyenletek\",\n      \"bullets\": [\n        \"Törtes egyenletek felbontása\",\n        \"Hasonló szótagok összevonása\"\n      ],\n      \"notes\": \"A törtes egyenleteket ki kell bontani.\",\n      \"layout\": \"image_right\",\n      \"image_query\": \"math equations\"\n    },\n    {\n      \"title\": \"Ellenőrzés\",\n      \"bullets\": [\n        \"Behelyettesítés a megoldással\",\n        \"Ellenőrzés a megoldás helyességét\"\n      ],\n      \"notes\": \"A megoldást be kell helyettesíteni a kérdésbe.\",\n      \"layout\": \"quote\",\n      \"image_query\": \"math check\"\n    },\n    {\n      \"title\": \"Zárás\",\n      \"bullets\": [\n        \"A megoldás ellenőrzése\"\n      ],\n      \"notes\": \"A megoldást ellenőrizni kell.\",\n      \"layout\": \"closing\",\n      \"image_query\": \"math solutions\"\n    }\n  ]\n}",
+  "deck": {
+    "title": "Elsőfokú Egyenletek Megoldása",
+    "subtitle": "Mérlegelv és Zárójelfelbontás",
+    "author": "",
+    "audience": "8. évfolyam, matematika",
+    "lesson_minutes": 45,
+    "purpose": "gyakorlas",
+    "slides": [
+      {
+        "title": "Mérlegelv",
+        "bullets": [
+          "Ugyanazt a műveletet mindkét oldalon",
+          "Pozitív és negatív számok kezelése",
+          "Hasonló szótagok összevonása"
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "Mérlegelv: a műveletet mindkét oldalon végrehajtjuk.",
+        "layout": "title",
+        "minutes": 0,
+        "image_query": "math problems",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "Kitüntetett Esetek",
+        "bullets": [
+          "Nincs megoldás",
+          "Végtelen sok megoldás"
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "A kitüntetett esetekben nem lehet megoldást találni.",
+        "layout": "content",
+        "minutes": 0,
+        "image_query": "math concepts",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "Zárójelfelbontás",
+        "bullets": [
+          "Törtes egyenletek felbontása",
+          "Zárójelek közötti számok kezelése"
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "A zárójelek közötti számokat ki kell bontani.",
+        "layout": "image_left",
+        "minutes": 0,
+        "image_query": "math formulas",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "Törtes Egyenletek",
+        "bullets": [
+          "Törtes egyenletek felbontása",
+          "Hasonló szótagok összevonása"
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "A törtes egyenleteket ki kell bontani.",
+        "layout": "image_right",
+        "minutes": 0,
+        "image_query": "math equations",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "Ellenőrzés",
+        "bullets": [
+          "Behelyettesítés a megoldással",
+          "Ellenőrzés a megoldás helyességét"
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "A megoldást be kell helyettesíteni a kérdésbe.",
+        "layout": "quote",
+        "minutes": 0,
+        "image_query": "math check",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "Zárás",
+        "bullets": [
+          "A megoldás ellenőrzése"
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "A megoldást ellenőrizni kell.",
+        "layout": "closing",
+        "minutes": 0,
+        "image_query": "math solutions",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      }
+    ]
+  }
+}

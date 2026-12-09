@@ -1,0 +1,12 @@
+{
+  "generated_at": "2026-12-08T13:22:47+00:00",
+  "models": {
+    "jobautomation/OpenEuroLLM-Hungarian:latest": "590af52ab4cd",
+    "llama3.1:8b": "46e0c10c039e"
+  },
+  "cases": [
+    "elsofoku-egyenlet",
+    "forradalom-1848",
+    "fotoszintezis"
+  ]
+}

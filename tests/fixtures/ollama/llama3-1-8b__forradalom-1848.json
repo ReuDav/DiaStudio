@@ -1,0 +1,199 @@
+{
+  "case": "forradalom-1848",
+  "model": "llama3.1:8b",
+  "model_digest": "46e0c10c039e",
+  "recorded_at": "2026-12-08T12:54:39+00:00",
+  "request": {
+    "topic": "Az 1848–49-es forradalom okai és céljai",
+    "outline": "A reformkor eredményei és a bécsi kormány ellenállása.\nAz 1848. márciusi események Pest-Budán.\nAz áprilisi törvények és a felelős kormány.\nA horvát és szerb felkelések, a polgárháború kialakulása.\nAz osztrák ellentámadás és a függetlenségi háború.\nOkok, célok, következmények összehasonlítása.",
+    "slide_count": 6,
+    "language": "hu",
+    "audience": "7. évfolyam, történelem",
+    "lesson_minutes": 45,
+    "purpose": "ismetles"
+  },
+  "prompt_sha256": "122f6cde7720934b4fed67fecdb60772c4499b8dcdf7e105476f24dd00b4f80b",
+  "attempts": 1,
+  "duration_s": 165.0,
+  "metrics": {
+    "slides": 6,
+    "requested": 6,
+    "layouts": [
+      "title",
+      "content",
+      "content",
+      "content",
+      "content",
+      "content"
+    ],
+    "layout_histogram": {
+      "title": 1,
+      "content": 5
+    },
+    "max_bullets": 3,
+    "avg_bullets": 2.17,
+    "max_bullet_words": 6,
+    "avg_bullet_words": 4.0,
+    "max_slide_chars": 119,
+    "notes_ratio": 1.0,
+    "image_query_ratio": 1.0,
+    "empty_titles": 0,
+    "content_without_bullets": 0
+  },
+  "raw": "{\n  \"title\": \"Az 1848–49-es forradalom okai és céljai\",\n  \"subtitle\": \"A reformkor eredményei és a bécsi kormány ellenállása\",\n  \"slides\": [\n    {\n      \"title\": \"A reformkor eredményei\",\n      \"bullets\": [\n        \"A polgári forradalom eszméinek terjedése\",\n        \"A nemzeti összetartozás erősödése\",\n        \"A kormányzás fejlesztése\"\n      ],\n      \"notes\": \"A reformkorban a polgári forradalom eszméi terjedtek, és a nemzeti összetartozás erősödött.\",\n      \"layout\": \"title | section\",\n      \"image_query\": \"reform movement\"\n    },\n    {\n      \"title\": \"A bécsi kormány ellenállása\",\n      \"bullets\": [\n        \"A bécsi kormány a reformokat ellenezte\",\n        \"A kormányzás centralizálása\"\n      ],\n      \"notes\": \"A bécsi kormány a reformokat ellenezte és a kormányzás centralizálta.\",\n      \"layout\": \"title | section\",\n      \"image_query\": \"government resistance\"\n    },\n    {\n      \"title\": \"Az 1848. márciusi események\",\n      \"bullets\": [\n        \"Pest-Budán tüntetések kezdődtek\",\n        \"A kormányzat visszavonult\"\n      ],\n      \"notes\": \"Pest-Budán tüntetések kezdődtek, és a kormányzat visszavonult.\",\n      \"layout\": \"title | content\",\n      \"image_query\": \"student protests\"\n    },\n    {\n      \"title\": \"Az áprilisi törvények\",\n      \"bullets\": [\n        \"A felelős kormányzás bevezetése\",\n        \"A nemzetiségi jogok kiterjesztése\"\n      ],\n      \"notes\": \"Az áprilisi törvények a felelős kormányzást és a nemzetiségi jogok kiterjesztését tartalmazták.\",\n      \"layout\": \"title | section\",\n      \"image_query\": \"government reforms\"\n    },\n    {\n      \"title\": \"A horvát és szerb felkelések\",\n      \"bullets\": [\n        \"A horvátok és szerbek függetlenségi törekvései\",\n        \"A polgárháború kialakulása\"\n      ],\n      \"notes\": \"A horvátok és szerbek függetlenségi törekvései vezettek a polgárháború kialakulásához.\",\n      \"layout\": \"title | content\",\n      \"image_query\": \"nationalist movements\"\n    },\n    {\n      \"title\": \"A függetlenségi háború\",\n      \"bullets\": [\n        \"Az osztrák ellentámadás\",\n        \"A magyar függetlenségért vívott harc\"\n      ],\n      \"notes\": \"Az osztrák ellentámadás a magyar függetlenségért vívott harchoz vezetett.\",\n      \"layout\": \"title | closing\",\n      \"image_query\": \"independence war\"\n    }\n  ]\n}",
+  "deck": {
+    "title": "Az 1848–49-es forradalom okai és céljai",
+    "subtitle": "A reformkor eredményei és a bécsi kormány ellenállása",
+    "author": "",
+    "audience": "7. évfolyam, történelem",
+    "lesson_minutes": 45,
+    "purpose": "ismetles",
+    "slides": [
+      {
+        "title": "A reformkor eredményei",
+        "bullets": [
+          "A polgári forradalom eszméinek terjedése",
+          "A nemzeti összetartozás erősödése",
+          "A kormányzás fejlesztése"
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "A reformkorban a polgári forradalom eszméi terjedtek, és a nemzeti összetartozás erősödött.",
+        "layout": "title",
+        "minutes": 0,
+        "image_query": "reform movement",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "A bécsi kormány ellenállása",
+        "bullets": [
+          "A bécsi kormány a reformokat ellenezte",
+          "A kormányzás centralizálása"
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "A bécsi kormány a reformokat ellenezte és a kormányzás centralizálta.",
+        "layout": "content",
+        "minutes": 0,
+        "image_query": "government resistance",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "Az 1848. márciusi események",
+        "bullets": [
+          "Pest-Budán tüntetések kezdődtek",
+          "A kormányzat visszavonult"
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "Pest-Budán tüntetések kezdődtek, és a kormányzat visszavonult.",
+        "layout": "content",
+        "minutes": 0,
+        "image_query": "student protests",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "Az áprilisi törvények",
+        "bullets": [
+          "A felelős kormányzás bevezetése",
+          "A nemzetiségi jogok kiterjesztése"
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "Az áprilisi törvények a felelős kormányzást és a nemzetiségi jogok kiterjesztését tartalmazták.",
+        "layout": "content",
+        "minutes": 0,
+        "image_query": "government reforms",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "A horvát és szerb felkelések",
+        "bullets": [
+          "A horvátok és szerbek függetlenségi törekvései",
+          "A polgárháború kialakulása"
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "A horvátok és szerbek függetlenségi törekvései vezettek a polgárháború kialakulásához.",
+        "layout": "content",
+        "minutes": 0,
+        "image_query": "nationalist movements",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "A függetlenségi háború",
+        "bullets": [
+          "Az osztrák ellentámadás",
+          "A magyar függetlenségért vívott harc"
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "Az osztrák ellentámadás a magyar függetlenségért vívott harchoz vezetett.",
+        "layout": "content",
+        "minutes": 0,
+        "image_query": "independence war",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      }
+    ]
+  }
+}

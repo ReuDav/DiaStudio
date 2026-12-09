@@ -1,0 +1,196 @@
+{
+  "case": "elsofoku-egyenlet",
+  "model": "jobautomation/OpenEuroLLM-Hungarian:latest",
+  "model_digest": "590af52ab4cd",
+  "recorded_at": "2026-12-08T13:21:26+00:00",
+  "request": {
+    "topic": "Elsőfokú egyenletek megoldása",
+    "outline": "Mérlegelv: ugyanazt a műveletet mindkét oldalon.\nKitüntetett esetek: nincs megoldás, végtelen sok megoldás.\nZárójelfelbontás és törtes egyenletek.\nEllenőrzés behelyettesítéssel.",
+    "slide_count": 6,
+    "language": "hu",
+    "audience": "8. évfolyam, matematika",
+    "lesson_minutes": 45,
+    "purpose": "gyakorlas"
+  },
+  "prompt_sha256": "d8c88b4453c91fb9b71e342b73970379188d0bf3b89be4c817765abeb35d4c77",
+  "attempts": 1,
+  "duration_s": 218.5,
+  "metrics": {
+    "slides": 6,
+    "requested": 6,
+    "layouts": [
+      "title",
+      "section",
+      "content",
+      "image_right",
+      "quote",
+      "closing"
+    ],
+    "layout_histogram": {
+      "title": 1,
+      "section": 1,
+      "content": 1,
+      "image_right": 1,
+      "quote": 1,
+      "closing": 1
+    },
+    "max_bullets": 1,
+    "avg_bullets": 1.0,
+    "max_bullet_words": 4,
+    "avg_bullet_words": 3.0,
+    "max_slide_chars": 63,
+    "notes_ratio": 1.0,
+    "image_query_ratio": 1.0,
+    "empty_titles": 0,
+    "content_without_bullets": 0
+  },
+  "raw": "{\n  \"title\": \"Elsőfokú Egyenletek Megoldása\",\n  \"subtitle\": \"8. osztály – Gyakorlás\",\n  \"slides\": [\n    {\n      \"title\": \"Mi az egyenlet?\",\n      \"bullets\": [\"Egyenlőség, ismeretlennel.\"],\n      \"notes\": \"Magyarázd el, miért fontos a = jel. Kérdezz rá példákkal: Mi van az egyenletben?\",\n      \"layout\": \"title\",\n      \"image_query\": \"students math equation\"\n    },\n    {\n      \"title\": \"A Mérlegelv\",\n      \"bullets\": [\"Ugyanmihin add hozzá/vonj ki.\"],\n      \"notes\": \"Hasonlítsd az egyenletet egy mérleghez. Ha a mérleg kiegyensúlyozott, akkor mindkét oldalon ugyanazt kell tennünk.\",\n      \"layout\": \"section\",\n      \"image_query\": \"balance scale math\"\n    },\n    {\n      \"title\": \"Speciális Esetek\",\n      \"bullets\": [\"Nincs megoldás: ellentmondás.\"],\n      \"notes\": \"Mutass példát, ahol a bal oldal sosem lesz egyenlő a jobbal.\",\n      \"layout\": \"content\",\n      \"image_query\": \"math problem no solution\"\n    },\n    {\n      \"title\": \"Zárójelek és Törtek\",\n      \"bullets\": [\"Szorzatok, tört-egyenletek.\"],\n      \"notes\": \"Emlékeztess a zárójeles kifejezések felszaporítására. Mutass példát törtes egyenletre.\",\n      \"layout\": \"image_right\",\n      \"image_query\": \"algebraic expression brackets\"\n    },\n    {\n      \"title\": \"Ellenőrzés\",\n      \"bullets\": [\"Helyettesítés: jó-e a megoldás?\"],\n      \"notes\": \"Fontos, hogy mindig ellenőrizzük! Mutass példát helyes és hibás ellenőrzésre.\",\n      \"layout\": \"quote\",\n      \"image_query\": \"check mark math\"\n    },\n    {\n      \"title\": \"Összefoglalás & Következő Lépés\",\n      \"bullets\": [\"Gyakorlás, gyakorlás, gyakorlás.\"],\n      \"notes\": \"Bátorítsd a diákokat a további gyakorlásra. Kérdezz rá, mi volt a legfontosabb.\",\n      \"layout\": \"closing\",\n      \"image_query\": \"students learning together\"\n    }\n  ]\n}",
+  "deck": {
+    "title": "Elsőfokú Egyenletek Megoldása",
+    "subtitle": "8. osztály – Gyakorlás",
+    "author": "",
+    "audience": "8. évfolyam, matematika",
+    "lesson_minutes": 45,
+    "purpose": "gyakorlas",
+    "slides": [
+      {
+        "title": "Mi az egyenlet?",
+        "bullets": [
+          "Egyenlőség, ismeretlennel."
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "Magyarázd el, miért fontos a = jel. Kérdezz rá példákkal: Mi van az egyenletben?",
+        "layout": "title",
+        "minutes": 0,
+        "image_query": "students math equation",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "A Mérlegelv",
+        "bullets": [
+          "Ugyanmihin add hozzá/vonj ki."
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "Hasonlítsd az egyenletet egy mérleghez. Ha a mérleg kiegyensúlyozott, akkor mindkét oldalon ugyanazt kell tennünk.",
+        "layout": "section",
+        "minutes": 0,
+        "image_query": "balance scale math",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "Speciális Esetek",
+        "bullets": [
+          "Nincs megoldás: ellentmondás."
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "Mutass példát, ahol a bal oldal sosem lesz egyenlő a jobbal.",
+        "layout": "content",
+        "minutes": 0,
+        "image_query": "math problem no solution",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "Zárójelek és Törtek",
+        "bullets": [
+          "Szorzatok, tört-egyenletek."
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "Emlékeztess a zárójeles kifejezések felszaporítására. Mutass példát törtes egyenletre.",
+        "layout": "image_right",
+        "minutes": 0,
+        "image_query": "algebraic expression brackets",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "Ellenőrzés",
+        "bullets": [
+          "Helyettesítés: jó-e a megoldás?"
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "Fontos, hogy mindig ellenőrizzük! Mutass példát helyes és hibás ellenőrzésre.",
+        "layout": "quote",
+        "minutes": 0,
+        "image_query": "check mark math",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "Összefoglalás & Következő Lépés",
+        "bullets": [
+          "Gyakorlás, gyakorlás, gyakorlás."
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "Bátorítsd a diákokat a további gyakorlásra. Kérdezz rá, mi volt a legfontosabb.",
+        "layout": "closing",
+        "minutes": 0,
+        "image_query": "students learning together",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      }
+    ]
+  }
+}
