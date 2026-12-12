@@ -372,8 +372,15 @@ válaszokat a `tests/fixtures/ollama/` mappába rögzíti.
 ```bash
 python tools/ollama_benchmark.py                       # minden eset, minden modell
 python tools/ollama_benchmark.py --models llama3.1:8b  # egy modell
+python tools/ollama_benchmark.py --only fotoszintezis  # egy eset
+python tools/ollama_benchmark.py --timeout 3600        # lassú, CPU-s modellhez
 python tools/ollama_benchmark.py --report-only         # jelentés a rögzítettekből
 ```
+
+A `--timeout` egy válasz várakozási ideje másodpercben, alapértéke 1800 s.
+A 8B modellek CPU-n 10 percig is futnak, a 12B ennél lassabb. Ha a futás
+időtúllépéssel szakad meg (`ok: false`, „nem válaszolt … másodpercen belül”),
+emeld meg az értéket. A teljes készlet így akár egy óránál is tovább tart.
 
 A jelentés a `docs/ollama-meres.md` fájlba kerül. A rögzített kimenetekből a
 `tests/test_ollama_fixtures.py` **Ollama nélkül** ellenőrzi, hogy a prompt nem

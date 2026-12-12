@@ -11,6 +11,10 @@ Használat (a repó gyökeréből):
     python tools/ollama_benchmark.py
     python tools/ollama_benchmark.py --models llama3.1:8b
     python tools/ollama_benchmark.py --only fotoszintezis
+    python tools/ollama_benchmark.py --timeout 3600
+
+A --timeout egy válasz várakozási ideje másodpercben (alapérték 1800 s).
+Nagyobb modell CPU-n ennél is lassabb lehet: ilyenkor emeld meg.
 
 Kilépési kód: 0, ha minden futás parse-olható diasort adott (a --report-only
 mindig 0), különben 1.
@@ -47,6 +51,9 @@ DEFAULT_MODELS = (
     "jobautomation/OpenEuroLLM-Hungarian:latest",
     "qwen2.5:7b",
 )
+# Egy válasz várakozási ideje. A 8B modellek CPU-n 10 percig is futnak, a 12B
+# ennél lassabb, ezért az alapérték bőven a mért legnagyobb idő (588 s) felett van.
+DEFAULT_TIMEOUT = 1800
 
 # Valós tanórai esetek: tantárgy, évfolyam, óracél, időkeret, vázlat.
 CASES: tuple[dict, ...] = (
@@ -415,11 +422,16 @@ def measure_models(
     return runs, digests, missing
 
 
-def main(argv: list[str] | None = None) -> int:
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--models", default=",".join(DEFAULT_MODELS))
     parser.add_argument("--base-url", default="http://127.0.0.1:11434")
-    parser.add_argument("--timeout", type=int, default=360)
+    parser.add_argument(
+        "--timeout",
+        type=int,
+        default=DEFAULT_TIMEOUT,
+        help=f"egy válasz várakozási ideje másodpercben (alapérték {DEFAULT_TIMEOUT})",
+    )
     parser.add_argument(
         "--only", default="", help="csak a megadott eset(ek), vesszővel elválasztva"
     )
@@ -430,7 +442,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="csak a rögzített kimenetekből újraírja a jelentést (Ollama nélkül)",
     )
-    args = parser.parse_args(argv)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
     fixture_dir = Path(args.fixtures)
 
     if args.report_only:
