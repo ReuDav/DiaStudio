@@ -18,16 +18,6 @@
   "metrics": {
     "slides": 8,
     "requested": 8,
-    "layouts": [
-      "title",
-      "content",
-      "section",
-      "image_left",
-      "image_right",
-      "quote",
-      "content",
-      "closing"
-    ],
     "layout_histogram": {
       "title": 1,
       "content": 2,
@@ -44,8 +34,7 @@
     "max_slide_chars": 100,
     "notes_ratio": 1.0,
     "image_query_ratio": 1.0,
-    "empty_titles": 0,
-    "content_without_bullets": 0
+    "empty_titles": 0
   },
   "raw": "{\n  \"title\": \"A fotoszintézis folyamata\",\n  \"subtitle\": \"Növények saját táplálékának előállítása\",\n  \"slides\": [\n    {\n      \"title\": \"Mi a fotoszintézis?\",\n      \"bullets\": [\"Növények saját táplálékának előállítása\", \"Fényből energia\", \"Növényi anyagok előállítása\"],\n      \"notes\": \"A fotoszintézis a növények által végzett folyamat, amelyben a fényből energia szabadul fel.\",\n      \"layout\": \"title\",\n      \"image_query\": \"plant photosynthesis\"\n    },\n    {\n      \"title\": \"A klorofill szerepe\",\n      \"bullets\": [\"Fényfelvétel\", \"Energia átalakítása\", \"Növényi anyagok előállítása\"],\n      \"notes\": \"A klorofill a növényekben található zöld szövetekben található, és a fény felvételéért felelős.\",\n      \"layout\": \"content\",\n      \"image_query\": \"plant cell chlorophyll\"\n    },\n    {\n      \"title\": \"A fotoszintézis folyamata\",\n      \"bullets\": [\"Világos szakasz: víz bontása\", \"Sötét szakasz: szén-dioxidból cukor épül\"],\n      \"notes\": \"A fotoszintézis két szakaszból áll: a világos szakaszból és a sötét szakaszból.\",\n      \"layout\": \"section\",\n      \"image_query\": \"photosynthesis process\"\n    },\n    {\n      \"title\": \"Világos szakasz\",\n      \"bullets\": [\"Víz bontása\", \"ATP és NADPH keletkezik\"],\n      \"notes\": \"A világos szakaszban a víz bontása megtörténik, és az ATP és NADPH keletkezik.\",\n      \"layout\": \"image_left\",\n      \"image_query\": \"photosynthesis light reaction\"\n    },\n    {\n      \"title\": \"Sötét szakasz\",\n      \"bullets\": [\"Szén-dioxidból cukor épül\", \"Glikolízis és glükóz épül\"],\n      \"notes\": \"A sötét szakaszban a szén-dioxidból cukor épül, és a glikolízis és glükóz épül.\",\n      \"layout\": \"image_right\",\n      \"image_query\": \"photosynthesis dark reaction\"\n    },\n    {\n      \"title\": \"A fotoszintézis egyenlete\",\n      \"bullets\": [\"6 CO2 + 6 H2O → C6H12O6 + 6 O2\"],\n      \"notes\": \"A fotoszintézis egyenlete a következő: 6 CO2 + 6 H2O → C6H12O6 + 6 O2.\",\n      \"layout\": \"quote\",\n      \"image_query\": \"chemical equation\"\n    },\n    {\n      \"title\": \"Hatásfok és a növényi tápláléklánc\",\n      \"bullets\": [\"Növényi anyagok előállítása\", \"Hatásfok: 3-6%\"],\n      \"notes\": \"A fotoszintézis hatásfoka 3-6%, és a növényi anyagok előállítása fontos a növényi táplálékláncban.\",\n      \"layout\": \"content\",\n      \"image_query\": \"ecosystem\"\n    },\n    {\n      \"title\": \"Zárás\",\n      \"bullets\": [\"A fotoszintézis fontos folyamata\", \"Növényi anyagok előállítása\"],\n      \"notes\": \"A fotoszintézis fontos folyamata, amelyben a növények saját táplálékát állítják elő.\",\n      \"layout\": \"closing\",\n      \"image_query\": \"plant growth\"\n    }\n  ]\n}",
   "deck": {

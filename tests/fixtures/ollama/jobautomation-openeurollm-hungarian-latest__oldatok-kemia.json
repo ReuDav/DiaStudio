@@ -1,0 +1,163 @@
+{
+  "case": "oldatok-kemia",
+  "model": "jobautomation/OpenEuroLLM-Hungarian:latest",
+  "model_digest": "590af52ab4cd",
+  "recorded_at": "2026-12-10T23:07:50+00:00",
+  "request": {
+    "topic": "Oldatok és tömegszázalék-számítás",
+    "outline": "Oldat, oldószer, oldott anyag fogalma.\nA tömegszázalék képlete és jelentése.\nSzámított példa: 20 g só 80 g vízben.\nHígítás: vizet adunk az oldathoz, a tömeg nő, a tömegszázalék csökken.\nGyakorló feladatok ellenőrzéssel.",
+    "slide_count": 5,
+    "language": "hu",
+    "audience": "8. évfolyam, kémia",
+    "lesson_minutes": 45,
+    "purpose": "gyakorlas"
+  },
+  "prompt_sha256": "9562ea7b0f3b15d77f62b27a6873a464cd33e5369d4994a7244ee8c3258fd8a7",
+  "attempts": 1,
+  "duration_s": 208.0,
+  "metrics": {
+    "slides": 5,
+    "requested": 5,
+    "layout_histogram": {
+      "title": 1,
+      "section": 1,
+      "content": 1,
+      "image_right": 1,
+      "closing": 1
+    },
+    "max_bullets": 1,
+    "avg_bullets": 1.0,
+    "max_bullet_words": 10,
+    "avg_bullet_words": 6.0,
+    "max_slide_chars": 81,
+    "notes_ratio": 1.0,
+    "image_query_ratio": 1.0,
+    "empty_titles": 0
+  },
+  "raw": "{\n  \"title\": \"Oldatok és tömegszázalék\",\n  \"subtitle\": \"Kémia, 8. osztály\",\n  \"slides\": [\n    {\n      \"title\": \"Mi az oldat?\",\n      \"bullets\": [\"Oldat: homogén keverék.\"],\n      \"notes\": \"Magyarázd el, hogy miért fontos a 'homogén' szó. Kérdezz rá a diákoknál, mit gondolnak.\",\n      \"layout\": \"content\",\n      \"image_query\": \"chemistry beaker mixing\"\n    },\n    {\n      \"title\": \"Oldat, oldószer, oldott anyag\",\n      \"bullets\": [\"Oldószer: nagyobb mennyiség (pl. víz).\"],\n      \"bullets\": [\"Oldott anyag: kisebb mennyiség (pl. só).\"],\n      \"bullets\": [\"Oldat = Oldószer + Oldott anyag.\"],\n      \"notes\": \"Használj egyszerű példákat, a diákok életéből vett dolgokat (cukor vízben, tea).\",\n      \"layout\": \"section\",\n      \"image_query\": \"salt water solution\"\n    },\n    {\n      \"title\": \"Tömegszázalék számítása\",\n      \"bullets\": [\"Tömegszázalék = (oldott anyag tömege / oldat tömege) * 100\"],\n      \"notes\": \"Fókuszban a képlet megértése, nem a memorizálás. Mutass egy egyszerű példát.\",\n      \"layout\": \"content\",\n      \"image_query\": \"chemistry formula calculation\"\n    },\n    {\n      \"title\": \"Példa és gyakorlás\",\n      \"bullets\": [\"20g só + 80g víz = 100g oldat.\"],\n      \"bullets\": [\"Tömegszázalék (só) = (20/100)*100 = 20%\"],\n      \"notes\": \"A példa megoldása lépésről-lépésre. A diákoknak is legyen lehetőségük számolni.\",\n      \"layout\": \"image_right\",\n      \"image_query\": \"laboratory scale measuring\"\n    },\n    {\n      \"title\": \"Befejezés és feladatok\",\n      \"bullets\": [\"Hígítás: vizet adunk, tömegszázalék csökken.\"],\n      \"notes\": \"Összefoglalás. Kérdezz a legfontosabb pontokról.\",\n      \"layout\": \"closing\",\n      \"image_query\": \"students studying chemistry\"\n    }\n  ]\n}",
+  "deck": {
+    "title": "Oldatok és tömegszázalék",
+    "subtitle": "Kémia, 8. osztály",
+    "author": "",
+    "audience": "8. évfolyam, kémia",
+    "lesson_minutes": 45,
+    "purpose": "gyakorlas",
+    "slides": [
+      {
+        "title": "Mi az oldat?",
+        "bullets": [
+          "Oldat: homogén keverék."
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "Magyarázd el, hogy miért fontos a 'homogén' szó. Kérdezz rá a diákoknál, mit gondolnak.",
+        "layout": "title",
+        "minutes": 0,
+        "image_query": "chemistry beaker mixing",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "Oldat, oldószer, oldott anyag",
+        "bullets": [
+          "Oldat = Oldószer + Oldott anyag."
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "Használj egyszerű példákat, a diákok életéből vett dolgokat (cukor vízben, tea).",
+        "layout": "section",
+        "minutes": 0,
+        "image_query": "salt water solution",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "Tömegszázalék számítása",
+        "bullets": [
+          "Tömegszázalék = (oldott anyag tömege / oldat tömege) * 100"
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "Fókuszban a képlet megértése, nem a memorizálás. Mutass egy egyszerű példát.",
+        "layout": "content",
+        "minutes": 0,
+        "image_query": "chemistry formula calculation",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "Példa és gyakorlás",
+        "bullets": [
+          "Tömegszázalék (só) = (20/100)*100 = 20%"
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "A példa megoldása lépésről-lépésre. A diákoknak is legyen lehetőségük számolni.",
+        "layout": "image_right",
+        "minutes": 0,
+        "image_query": "laboratory scale measuring",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "Befejezés és feladatok",
+        "bullets": [
+          "Hígítás: vizet adunk, tömegszázalék csökken."
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "Összefoglalás. Kérdezz a legfontosabb pontokról.",
+        "layout": "closing",
+        "minutes": 0,
+        "image_query": "students studying chemistry",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      }
+    ]
+  }
+}

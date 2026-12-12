@@ -12,7 +12,8 @@ Használat (a repó gyökeréből):
     python tools/ollama_benchmark.py --models llama3.1:8b
     python tools/ollama_benchmark.py --only fotoszintezis
 
-Kilépési kód: 0, ha minden futás parse-olható diasort adott, különben 1.
+Kilépési kód: 0, ha minden futás parse-olható diasort adott (a --report-only
+mindig 0), különben 1.
 """
 
 from __future__ import annotations
@@ -35,17 +36,16 @@ from slidestudio.llm.generator import (  # noqa: E402
     DeckGenerator,
     GenerationRequest,
     build_prompt,
-    finalize_deck,
 )
 from slidestudio.llm.ollama_client import OllamaClient, OllamaError  # noqa: E402
-from slidestudio.llm.parser import DeckParseError, parse_deck  # noqa: E402
-from slidestudio.models import Layout  # noqa: E402
+from slidestudio.llm.parser import DeckParseError  # noqa: E402
 
 FIXTURE_DIR = ROOT / "tests" / "fixtures" / "ollama"
 DEFAULT_REPORT = ROOT / "docs" / "ollama-meres.md"
 DEFAULT_MODELS = (
     "llama3.1:8b",
     "jobautomation/OpenEuroLLM-Hungarian:latest",
+    "qwen2.5:7b",
 )
 
 # Valós tanórai esetek: tantárgy, évfolyam, óracél, időkeret, vázlat.
@@ -103,6 +103,59 @@ CASES: tuple[dict, ...] = (
             purpose="gyakorlas",
         ),
     },
+    {
+        "id": "lemeztektonika",
+        "request": GenerationRequest(
+            topic="A lemeztektonika és a földrengések",
+            outline=(
+                "A Föld belső szerkezete és a litoszféra.\n"
+                "A lemezek mozgása: távolodás, közeledés, elcsúszás.\n"
+                "A lemezhatárokhoz kapcsolódó jelenségek: hegységképződés, vulkánok.\n"
+                "A földrengés keletkezése, a rengés erőssége (Richter-skála).\n"
+                "Magyarország és a Kárpát-medence földrengés-veszélye.\n"
+                "Viselkedés földrengés idején."
+            ),
+            slide_count=6,
+            audience="7. évfolyam, földrajz",
+            lesson_minutes=45,
+            purpose="bemutato",
+        ),
+    },
+    {
+        "id": "walesi-bardok",
+        "request": GenerationRequest(
+            topic="Arany János: A walesi bárdok elemzése",
+            outline=(
+                "Keletkezés: 1857, a Bach-korszak bírálata.\n"
+                "A keret: V. Edward walesi körútja.\n"
+                "A három kérdés és az öt bárd válasza.\n"
+                "A hangsúlyos refrén („Van-e most is Magyarországon bárd?”).\n"
+                "A zárlat: a bárdok halála és a király félelme.\n"
+                "Az allegória: Wales helyett Magyarország."
+            ),
+            slide_count=5,
+            audience="10. évfolyam, magyar irodalom",
+            lesson_minutes=45,
+            purpose="ismetles",
+        ),
+    },
+    {
+        "id": "oldatok-kemia",
+        "request": GenerationRequest(
+            topic="Oldatok és tömegszázalék-számítás",
+            outline=(
+                "Oldat, oldószer, oldott anyag fogalma.\n"
+                "A tömegszázalék képlete és jelentése.\n"
+                "Számított példa: 20 g só 80 g vízben.\n"
+                "Hígítás: vizet adunk az oldathoz, a tömeg nő, a tömegszázalék csökken.\n"
+                "Gyakorló feladatok ellenőrzéssel."
+            ),
+            slide_count=5,
+            audience="8. évfolyam, kémia",
+            lesson_minutes=45,
+            purpose="gyakorlas",
+        ),
+    },
 )
 
 
@@ -121,18 +174,15 @@ class Run:
 
 
 class RecordingClient:
-    """Az Ollama-klienst becsomagolja: eltárolja a nyers válaszokat és az időt."""
+    """Az Ollama-klienst becsomagolja, és eltárolja a nyers válaszokat."""
 
     def __init__(self, client: OllamaClient) -> None:
         self.client = client
-        self.calls: list[dict] = []
+        self.raws: list[str] = []
 
     def generate(self, prompt: str, system: str | None = None, **kwargs) -> str:
-        started = time.perf_counter()
         raw = self.client.generate(prompt, system=system, **kwargs)
-        self.calls.append(
-            {"prompt": prompt, "raw": raw, "duration_s": round(time.perf_counter() - started, 1)}
-        )
+        self.raws.append(raw)
         return raw
 
 
@@ -142,7 +192,6 @@ def slug(name: str) -> str:
 
 def measure(deck, requested: int) -> dict:
     slides = deck.slides
-    layouts = [slide.layout.value for slide in slides]
     bullet_counts = [len(slide.bullets) for slide in slides]
     words = [len(bullet.split()) for slide in slides for bullet in slide.bullets]
     text_chars = [len(slide.title) + sum(len(b) for b in slide.bullets) for slide in slides]
@@ -150,8 +199,7 @@ def measure(deck, requested: int) -> dict:
     return {
         "slides": len(slides),
         "requested": requested,
-        "layouts": layouts,
-        "layout_histogram": dict(Counter(layouts)),
+        "layout_histogram": dict(Counter(slide.layout.value for slide in slides)),
         "max_bullets": max(bullet_counts, default=0),
         "avg_bullets": round(sum(bullet_counts) / count, 2),
         "max_bullet_words": max(words, default=0),
@@ -160,43 +208,36 @@ def measure(deck, requested: int) -> dict:
         "notes_ratio": round(sum(1 for s in slides if s.notes.strip()) / count, 2),
         "image_query_ratio": round(sum(1 for s in slides if s.image_query.strip()) / count, 2),
         "empty_titles": sum(1 for s in slides if s.title in ("Cím nélküli dia", "")),
-        "content_without_bullets": sum(
-            1 for s in slides if not s.bullets and s.layout is Layout.CONTENT
-        ),
     }
 
 
 def run_case(model: str, case: dict, base_url: str, timeout: int) -> Run:
+    """Egy modell × eset lefuttatása. A sikertelen futást is rögzítjük, hogy a
+    készlet megmutassa, melyik modell hol nem ad használható JSON-t."""
     request: GenerationRequest = case["request"]
     client = RecordingClient(OllamaClient(base_url, model, timeout))
     started = time.perf_counter()
+    deck = None
+    error = ""
     try:
         deck = DeckGenerator(client).generate(request)
     except (OllamaError, DeckParseError) as exc:
-        return Run(
-            model=model,
-            case_id=case["id"],
-            ok=False,
-            attempts=len(client.calls),
-            duration_s=round(time.perf_counter() - started, 1),
-            error=f"{exc.__class__.__name__}: {exc}",
-        )
-    raw = client.calls[-1]["raw"] if client.calls else ""
+        error = f"{exc.__class__.__name__}: {exc}"
     return Run(
         model=model,
         case_id=case["id"],
-        ok=True,
-        attempts=len(client.calls),
+        ok=deck is not None,
+        attempts=len(client.raws),
         duration_s=round(time.perf_counter() - started, 1),
-        metrics=measure(deck, request.slide_count),
-        raw=raw,
+        error=error,
+        metrics=measure(deck, request.slide_count) if deck else None,
+        raw=client.raws[-1] if client.raws else "",
         prompt_sha256=hashlib.sha256(build_prompt(request).encode("utf-8")).hexdigest(),
-        deck=deck.model_dump(mode="json"),
+        deck=deck.model_dump(mode="json") if deck else None,
     )
 
 
-def write_fixture(run: Run, case: dict, digest: str, fixture_dir: Path) -> Path:
-    request: GenerationRequest = case["request"]
+def write_fixture(run: Run, request: GenerationRequest, digest: str, fixture_dir: Path) -> Path:
     path = fixture_dir / f"{slug(run.model)}__{run.case_id}.json"
     payload = {
         "case": run.case_id,
@@ -207,6 +248,8 @@ def write_fixture(run: Run, case: dict, digest: str, fixture_dir: Path) -> Path:
         "prompt_sha256": run.prompt_sha256,
         "attempts": run.attempts,
         "duration_s": run.duration_s,
+        "ok": run.ok,
+        "error": run.error,
         "metrics": run.metrics,
         "raw": run.raw,
         "deck": run.deck,
@@ -268,12 +311,13 @@ def write_report(runs: list[Run], models: dict[str, str], report_path: Path) -> 
     for model in models:
         model_runs = [r for r in runs if r.model == model]
         ok_runs = [r for r in model_runs if r.ok]
-        if not model_runs:
-            continue
         if not ok_runs:
             lines.append(f"| `{model}` | {len(model_runs)} | 0% | – | – | – | – | – | – | – |")
             continue
-        avg = lambda key: sum(r.metrics[key] for r in ok_runs) / len(ok_runs)  # noqa: E731
+
+        def avg(key: str) -> float:
+            return sum(r.metrics[key] for r in ok_runs) / len(ok_runs)
+
         avg_time = sum(r.duration_s for r in ok_runs) / len(ok_runs)
         lines.append(
             f"| `{model}` | {len(model_runs)} | {len(ok_runs)}/{len(model_runs)} | "
@@ -299,9 +343,10 @@ def load_runs(fixture_dir: Path) -> tuple[list[Run], dict[str, str]]:
             Run(
                 model=data["model"],
                 case_id=data["case"],
-                ok=bool(data.get("metrics")),
+                ok=bool(data.get("ok", bool(data.get("metrics")))),
                 attempts=int(data.get("attempts", 1)),
                 duration_s=float(data.get("duration_s", 0.0)),
+                error=str(data.get("error", "")),
                 metrics=data.get("metrics"),
                 raw=data.get("raw", ""),
                 prompt_sha256=data.get("prompt_sha256", ""),
@@ -333,12 +378,41 @@ def write_manifest(fixture_dir: Path) -> Path:
 
 
 def model_digests(base_url: str) -> dict[str, str]:
-    import requests
+    import requests  # csak a méréshez kell
 
     payload = requests.get(f"{base_url.rstrip('/')}/api/tags", timeout=15).json()
     return {
         item["name"]: (item.get("digest") or "")[:12] for item in payload.get("models", [])
     }
+
+
+def measure_models(
+    models: list[str], cases: list[dict], base_url: str, timeout: int, fixture_dir: Path
+) -> tuple[list[Run], dict[str, str], bool]:
+    """Modell × eset futtatása és rögzítése. Harmadik érték: hiányzott-e modell."""
+    available = model_digests(base_url)
+    fixture_dir.mkdir(parents=True, exist_ok=True)
+    runs: list[Run] = []
+    digests: dict[str, str] = {}
+    missing = False
+    for model in models:
+        if model not in available:
+            missing = True
+            print(f"[HIBA] A(z) {model} modell nincs telepítve. Telepítés: ollama pull {model}")
+            continue
+        digests[model] = available[model]
+        for case in cases:
+            print(f"[{model}] {case['id']} …", flush=True)
+            run = run_case(model, case, base_url, timeout)
+            runs.append(run)
+            path = write_fixture(run, case["request"], available[model], fixture_dir)
+            outcome = (
+                f"OK  {run.metrics['slides']} dia, próbák: {run.attempts}"
+                if run.ok
+                else f"HIBA  {run.error[:200]}"
+            )
+            print(f"  {outcome}  {run.duration_s:.1f} s → {path.name}", flush=True)
+    return runs, digests, missing
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -357,54 +431,30 @@ def main(argv: list[str] | None = None) -> int:
         help="csak a rögzített kimenetekből újraírja a jelentést (Ollama nélkül)",
     )
     args = parser.parse_args(argv)
+    fixture_dir = Path(args.fixtures)
 
     if args.report_only:
-        runs, digests = load_runs(Path(args.fixtures))
+        runs, digests = load_runs(fixture_dir)
         if not runs:
             print("Nincs rögzített kimenet.", file=sys.stderr)
             return 2
-        write_manifest(Path(args.fixtures))
-        write_report(runs, digests, Path(args.report))
-        print(f"Jelentés: {args.report} ({len(runs)} futás)")
-        return 0
-
-    models = [name.strip() for name in args.models.split(",") if name.strip()]
-    wanted = {part.strip() for part in args.only.split(",") if part.strip()}
-    cases = [case for case in CASES if not wanted or case["id"] in wanted]
-    if not cases:
-        print(f"Nincs ilyen eset: {args.only}", file=sys.stderr)
-        return 2
-
-    available = model_digests(args.base_url)
-    fixture_dir = Path(args.fixtures)
-    fixture_dir.mkdir(parents=True, exist_ok=True)
-
-    runs: list[Run] = []
-    digests: dict[str, str] = {}
-    for model in models:
-        if model not in available:
-            print(f"[HIBA] A(z) {model} modell nincs telepítve. Telepítés: ollama pull {model}")
-            runs.append(Run(model=model, case_id="–", ok=False, error="a modell nincs telepítve"))
-            continue
-        digests[model] = available[model]
-        for case in cases:
-            print(f"[{model}] {case['id']} …", flush=True)
-            run = run_case(model, case, args.base_url, args.timeout)
-            runs.append(run)
-            if run.ok:
-                path = write_fixture(run, case, available[model], fixture_dir)
-                print(
-                    f"  OK  {run.duration_s:.1f} s, {run.metrics['slides']} dia, "
-                    f"próbák: {run.attempts} → {path.name}",
-                    flush=True,
-                )
-            else:
-                print(f"  HIBA  {run.duration_s:.1f} s: {run.error[:200]}", flush=True)
+        failed = False
+    else:
+        wanted = {part.strip() for part in args.only.split(",") if part.strip()}
+        cases = [case for case in CASES if not wanted or case["id"] in wanted]
+        if not cases:
+            print(f"Nincs ilyen eset: {args.only}", file=sys.stderr)
+            return 2
+        models = [name.strip() for name in args.models.split(",") if name.strip()]
+        runs, digests, missing = measure_models(
+            models, cases, args.base_url, args.timeout, fixture_dir
+        )
+        failed = missing or any(not run.ok for run in runs)
 
     write_manifest(fixture_dir)
     write_report(runs, digests, Path(args.report))
-    print(f"Jelentés: {args.report}")
-    return 0 if all(run.ok for run in runs) else 1
+    print(f"Jelentés: {args.report} ({len(runs)} futás)")
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

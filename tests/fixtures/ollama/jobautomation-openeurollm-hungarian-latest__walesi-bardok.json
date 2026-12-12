@@ -1,0 +1,23 @@
+{
+  "case": "walesi-bardok",
+  "model": "jobautomation/OpenEuroLLM-Hungarian:latest",
+  "model_digest": "590af52ab4cd",
+  "recorded_at": "2026-12-10T23:35:16+00:00",
+  "request": {
+    "topic": "Arany János: A walesi bárdok elemzése",
+    "outline": "Keletkezés: 1857, a Bach-korszak bírálata.\nA keret: V. Edward walesi körútja.\nA három kérdés és az öt bárd válasza.\nA hangsúlyos refrén („Van-e most is Magyarországon bárd?”).\nA zárlat: a bárdok halála és a király félelme.\nAz allegória: Wales helyett Magyarország.",
+    "slide_count": 5,
+    "language": "hu",
+    "audience": "10. évfolyam, magyar irodalom",
+    "lesson_minutes": 45,
+    "purpose": "ismetles"
+  },
+  "prompt_sha256": "d2c3cf60f163b1eea2bababd1108e56a3e4f3233530b8b9657dc087c6bb03327",
+  "attempts": 2,
+  "duration_s": 461.5,
+  "ok": false,
+  "error": "OllamaError: Az LLM válasza nem dolgozható fel diává. Részlet: A válasz nem alakítható JSON-ná: Expecting ',' delimiter: line 32 column 11 (char 1317). Próbáld újra, vagy adj egyszerűbb vázlatot.",
+  "metrics": null,
+  "raw": "{\n  \"title\": \"Arany János: A walesi bárdok\",\n  \"subtitle\": \"Elemzés a 10. évfolyam számára\",\n  \"slides\": [\n    {\n      \"title\": \"A költemény keletkezése és kerete\",\n      \"bullets\": [\n        \"1857: Bach-korszak bírálata.\",\n        \"V. Edward walesi körútja a keret.\",\n        \"Történelem, valóság és képzelet keverése.\",\n        \"A kor politikai és társadalmi helyzetére utalás.\"\n      ],\n      \"notes\": \"Rövid bevezetés: hangsúlyozzuk az 1857-es keletkezés fontosságát a Bach-korszak kritikájának szempontjából. Mutassuk meg, hogy a költemény egy történelmi keretbe ágyazott képzeletbeli eseményt mutat be.\",\n      \"layout\": \"content\",\n      \"image_query\": \"historical painting portrait\"\n    },\n    {\n      \"title\": \"A kérdés és a válaszok\",\n      \"bullets\": [\n        \"Három kérdés: Wales múltja, jelenje, jövője.\",\n        \"Öt bárd válaszol: népmesék, legendák.\",\n        \"A válaszok allegorikusak, szimbolikusak.\",\n        \"A király és a bárdok kapcsolata: hatalom és tudás.\"\n      ],\n      \"notes\": \"Fókuszáljunk a kérdésekre és a válaszokra. Magyarázzuk el, hogy a bárdok válaszai nem pusztán történelmi tények, hanem allegorikus jelentéssel bírnak.\",\n      \"layout\": \"section\",\n      \"image_query\": \"medieval bard storytelling\"\n    },\n    {\n      \"title\": \"A refrén és a zárlat\",\n      \"bullets\": [\n        \"„Van-e most is Magyarországon bárd?” – visszatérő motívum.\",\n        \"Magyarország sorsa, a nemzeti identitás kérdése.\",\n        \"A bárdok halála: a hagyomány elvesztése.\",\n        \"A király félelme: a nép hangjának elnémulása.\"\n      ],\n      \"notes\": \"Emeljük ki a refrén jelentőségét, és beszéljük meg, hogy mit szimbolizál. A zárlat tragikus jellege hangsúlyozza a nemzeti identitás elvesztésének veszélyeit.\",\n      \"layout\": \"quote\",\n      \"image_query\": \"old manuscript poem\"\n    },\n    {\n      \"title\": \"Az allegória és az üzenet\",\n      \"bullets\": [\n        \"Wales = Magyarország: a nemzeti sors szimbóluma.\",\n        \"A hatalom és a nép közötti feszültség.\",\n        \"A hagyományok fontossága, megőrzése.\",\n        \"A nemzeti identitás keresése.\"\n      ],\n      \"notes\": \"Magyarázzuk el az allegória működését: Wales mit szimbolizál a költeményben? Beszéljük meg a költemény által sugallt üzenetet.\",\n      \"layout\": \"image_right\",\n      \"image_query\": \"national flag symbolism\"\n    },\n    {\n      \"title\": \"Összegzés és gondolatok\",\n      \"bullets\": [\n        \"A walesi bárdok: a nemzeti identitás tükre.\",\n        \"Arany János: a kor kritikus hangja.\",\n        \"A költemény aktualitása máig megmaradt.\",\n        \"„…és jaj, ha elhallgatnak a nótáink!”\"\n      ],\n      \"notes\": \"Zárjuk le az órát egy rövid összefoglalóval. Emlékeztessük a diákokat a legfontosabb pontokra és beszéljük meg a költemény mai aktualitását.\",\n      \"layout\": \"closing\",\n      \"image_query\": \"students discussing literature\"\n    }\n  ]\n}",
+  "deck": null
+}

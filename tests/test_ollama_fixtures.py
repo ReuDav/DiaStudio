@@ -2,7 +2,7 @@
 
 A kimeneteket a `tools/ollama_benchmark.py` rögzíti (valódi modellel).
 Ezek a tesztek azt ellenőrzik, hogy a prompt nem csúszott el, a rögzített
-nyers válasz továbbra is ugyanarra a diára vezet, és a végeredmény kielégíti
+nyers válasz továbbra is ugyanarra a diasorra vezet, és a végeredmény kielégíti
 a tanórai használat alapkövetelményeit.
 """
 
@@ -17,8 +17,17 @@ from slidestudio.llm.parser import parse_deck
 from slidestudio.models import Layout
 
 FIXTURE_DIR = Path(__file__).parent / "fixtures" / "ollama"
+
+
+def _load(path: Path) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
 FIXTURES = sorted(path for path in FIXTURE_DIR.glob("*.json") if not path.name.startswith("_"))
-IDS = [path.stem for path in FIXTURES]
+RECORDED = {path: _load(path) for path in FIXTURES}
+# Sikertelen futásnál nincs diasor: ott csak a rögzített hiba ellenőrizhető.
+OK_FIXTURES = [path for path, data in RECORDED.items() if data.get("ok", True)]
+FAILED_FIXTURES = [path for path, data in RECORDED.items() if not data.get("ok", True)]
 
 needs_fixtures = pytest.mark.skipif(
     not FIXTURES,
@@ -26,23 +35,19 @@ needs_fixtures = pytest.mark.skipif(
 )
 
 
-def _load(path: Path) -> dict:
-    return json.loads(path.read_text(encoding="utf-8"))
-
-
 @needs_fixtures
-@pytest.mark.parametrize("path", FIXTURES, ids=IDS)
+@pytest.mark.parametrize("path", FIXTURES, ids=lambda path: path.stem)
 def test_recorded_raw_answer_is_present(path: Path) -> None:
-    data = _load(path)
+    data = RECORDED[path]
     assert data["raw"].strip(), "a rögzített válasz üres"
     assert len(data["prompt_sha256"]) == 64
     assert data["model"] and data["case"]
 
 
 @needs_fixtures
-@pytest.mark.parametrize("path", FIXTURES, ids=IDS)
+@pytest.mark.parametrize("path", FIXTURES, ids=lambda path: path.stem)
 def test_prompt_has_not_drifted(path: Path) -> None:
-    data = _load(path)
+    data = RECORDED[path]
     request = GenerationRequest(**data["request"])
     digest = hashlib.sha256(build_prompt(request).encode("utf-8")).hexdigest()
     assert digest == data["prompt_sha256"], (
@@ -51,18 +56,17 @@ def test_prompt_has_not_drifted(path: Path) -> None:
 
 
 @needs_fixtures
-@pytest.mark.parametrize("path", FIXTURES, ids=IDS)
+@pytest.mark.parametrize("path", OK_FIXTURES, ids=lambda path: path.stem)
 def test_recorded_answer_still_parses_to_the_same_deck(path: Path) -> None:
-    data = _load(path)
-    request = GenerationRequest(**data["request"])
-    deck = finalize_deck(parse_deck(data["raw"]), request)
+    data = RECORDED[path]
+    deck = finalize_deck(parse_deck(data["raw"]), GenerationRequest(**data["request"]))
     assert deck.model_dump(mode="json") == data["deck"]
 
 
 @needs_fixtures
-@pytest.mark.parametrize("path", FIXTURES, ids=IDS)
+@pytest.mark.parametrize("path", OK_FIXTURES, ids=lambda path: path.stem)
 def test_recorded_deck_is_classroom_ready(path: Path) -> None:
-    data = _load(path)
+    data = RECORDED[path]
     request = GenerationRequest(**data["request"])
     deck = finalize_deck(parse_deck(data["raw"]), request)
 
@@ -80,11 +84,28 @@ def test_recorded_deck_is_classroom_ready(path: Path) -> None:
     assert metrics["image_query_ratio"] >= 0.5
 
 
-def test_manifest_lists_the_recorded_models() -> None:
-    manifest_path = FIXTURE_DIR / "_manifest.json"
-    if not manifest_path.is_file():
+@needs_fixtures
+@pytest.mark.parametrize("path", FAILED_FIXTURES, ids=lambda path: path.stem)
+def test_failed_run_records_the_reason(path: Path) -> None:
+    data = RECORDED[path]
+    assert data["error"].strip(), "a sikertelen futásnál nincs hibaüzenet"
+    assert data["deck"] is None and data["metrics"] is None
+
+
+def _manifest() -> dict:
+    path = FIXTURE_DIR / "_manifest.json"
+    if not path.is_file():
         pytest.skip("nincs rögzített manifest")
-    manifest = _load(manifest_path)
-    models = set(manifest.get("models", {}))
-    for path in FIXTURES:
-        assert _load(path)["model"] in models
+    return _load(path)
+
+
+def test_manifest_matches_the_recordings() -> None:
+    """A manifest pontosan a rögzített modelleket és eseteket sorolja fel."""
+    manifest = _manifest()
+    recorded = {(data["model"], data["case"]) for data in RECORDED.values()}
+    expected = {
+        (model, case)
+        for model in manifest.get("models", {})
+        for case in manifest.get("cases", [])
+    }
+    assert recorded == expected

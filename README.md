@@ -362,10 +362,11 @@ python -m pytest
 ### Valódi modellmérés és regressziós készlet
 
 A generálás valós modellekkel is mérhető: a `tools/ollama_benchmark.py` a
-beépített tanórai eseteken (biológia 9., történelem 7., matematika 8.) végigfuttatja
-a teljes láncot – prompt, Ollama, javító réteg, Pydantic, diaszám- és
-címdia-korrekció –, méri a parse-sikert, a diaszámot, az elrendezéseket, a
-pontok/szavak hosszát, a jegyzeteket és a képkulcsszavakat, majd a nyers
+beépített tanórai eseteken (biológia 9., történelem 7., matematika 8., földrajz 7.,
+magyar irodalom 10., kémia 8.) három modellel (llama3.1:8b, OpenEuroLLM-Hungarian,
+qwen2.5:7b) végigfuttatja a teljes láncot – prompt, Ollama, javító réteg, Pydantic,
+diaszám- és címdia-korrekció –, méri a parse-sikert, a diaszámot, az elrendezéseket,
+a pontok/szavak hosszát, a jegyzeteket és a képkulcsszavakat, majd a nyers
 válaszokat a `tests/fixtures/ollama/` mappába rögzíti.
 
 ```bash
@@ -378,8 +379,10 @@ A jelentés a `docs/ollama-meres.md` fájlba kerül. A rögzített kimenetekből
 `tests/test_ollama_fixtures.py` **Ollama nélkül** ellenőrzi, hogy a prompt nem
 csúszott el (SHA-256), a nyers válasz ugyanarra a diasorra vezet, és az eredmény
 tanórai használatra kész (pontos diaszám, címdia elöl, max. 6 pont, jegyzet és
-képkulcsszó a diák többségén). Modellváltás vagy szándékos prompt-módosítás után
-a mérést újra kell futtatni, hogy a készlet az új állapotot tükrözze.
+képkulcsszó a diák többségén). A sikertelen futás is rögzítésre kerül
+(`ok: false` és a hibaüzenet) – ilyenkor a teszt a hibaüzenetet ellenőrzi, a
+diasort nem. Modellváltás vagy szándékos prompt-módosítás után a mérést újra kell
+futtatni, hogy a készlet az új állapotot tükrözze.
 
 A tesztek lefedik a Pydantic-modelleket (aliasok, diánkénti színek, illesztés),
 a JSON-javítást és diaszám-korrekciót, a diaszintű AI-válasz feldolgozását, a

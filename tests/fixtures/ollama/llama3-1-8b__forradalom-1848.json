@@ -18,14 +18,6 @@
   "metrics": {
     "slides": 6,
     "requested": 6,
-    "layouts": [
-      "title",
-      "content",
-      "content",
-      "content",
-      "content",
-      "content"
-    ],
     "layout_histogram": {
       "title": 1,
       "content": 5
@@ -37,8 +29,7 @@
     "max_slide_chars": 119,
     "notes_ratio": 1.0,
     "image_query_ratio": 1.0,
-    "empty_titles": 0,
-    "content_without_bullets": 0
+    "empty_titles": 0
   },
   "raw": "{\n  \"title\": \"Az 1848–49-es forradalom okai és céljai\",\n  \"subtitle\": \"A reformkor eredményei és a bécsi kormány ellenállása\",\n  \"slides\": [\n    {\n      \"title\": \"A reformkor eredményei\",\n      \"bullets\": [\n        \"A polgári forradalom eszméinek terjedése\",\n        \"A nemzeti összetartozás erősödése\",\n        \"A kormányzás fejlesztése\"\n      ],\n      \"notes\": \"A reformkorban a polgári forradalom eszméi terjedtek, és a nemzeti összetartozás erősödött.\",\n      \"layout\": \"title | section\",\n      \"image_query\": \"reform movement\"\n    },\n    {\n      \"title\": \"A bécsi kormány ellenállása\",\n      \"bullets\": [\n        \"A bécsi kormány a reformokat ellenezte\",\n        \"A kormányzás centralizálása\"\n      ],\n      \"notes\": \"A bécsi kormány a reformokat ellenezte és a kormányzás centralizálta.\",\n      \"layout\": \"title | section\",\n      \"image_query\": \"government resistance\"\n    },\n    {\n      \"title\": \"Az 1848. márciusi események\",\n      \"bullets\": [\n        \"Pest-Budán tüntetések kezdődtek\",\n        \"A kormányzat visszavonult\"\n      ],\n      \"notes\": \"Pest-Budán tüntetések kezdődtek, és a kormányzat visszavonult.\",\n      \"layout\": \"title | content\",\n      \"image_query\": \"student protests\"\n    },\n    {\n      \"title\": \"Az áprilisi törvények\",\n      \"bullets\": [\n        \"A felelős kormányzás bevezetése\",\n        \"A nemzetiségi jogok kiterjesztése\"\n      ],\n      \"notes\": \"Az áprilisi törvények a felelős kormányzást és a nemzetiségi jogok kiterjesztését tartalmazták.\",\n      \"layout\": \"title | section\",\n      \"image_query\": \"government reforms\"\n    },\n    {\n      \"title\": \"A horvát és szerb felkelések\",\n      \"bullets\": [\n        \"A horvátok és szerbek függetlenségi törekvései\",\n        \"A polgárháború kialakulása\"\n      ],\n      \"notes\": \"A horvátok és szerbek függetlenségi törekvései vezettek a polgárháború kialakulásához.\",\n      \"layout\": \"title | content\",\n      \"image_query\": \"nationalist movements\"\n    },\n    {\n      \"title\": \"A függetlenségi háború\",\n      \"bullets\": [\n        \"Az osztrák ellentámadás\",\n        \"A magyar függetlenségért vívott harc\"\n      ],\n      \"notes\": \"Az osztrák ellentámadás a magyar függetlenségért vívott harchoz vezetett.\",\n      \"layout\": \"title | closing\",\n      \"image_query\": \"independence war\"\n    }\n  ]\n}",
   "deck": {

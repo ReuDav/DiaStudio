@@ -1,0 +1,167 @@
+{
+  "case": "walesi-bardok",
+  "model": "qwen2.5:7b",
+  "model_digest": "845dbda0ea48",
+  "recorded_at": "2026-12-10T22:30:23+00:00",
+  "request": {
+    "topic": "Arany János: A walesi bárdok elemzése",
+    "outline": "Keletkezés: 1857, a Bach-korszak bírálata.\nA keret: V. Edward walesi körútja.\nA három kérdés és az öt bárd válasza.\nA hangsúlyos refrén („Van-e most is Magyarországon bárd?”).\nA zárlat: a bárdok halála és a király félelme.\nAz allegória: Wales helyett Magyarország.",
+    "slide_count": 5,
+    "language": "hu",
+    "audience": "10. évfolyam, magyar irodalom",
+    "lesson_minutes": 45,
+    "purpose": "ismetles"
+  },
+  "prompt_sha256": "d2c3cf60f163b1eea2bababd1108e56a3e4f3233530b8b9657dc087c6bb03327",
+  "attempts": 2,
+  "duration_s": 364.5,
+  "metrics": {
+    "slides": 5,
+    "requested": 5,
+    "layout_histogram": {
+      "title": 1,
+      "content": 4
+    },
+    "max_bullets": 3,
+    "avg_bullets": 2.4,
+    "max_bullet_words": 6,
+    "avg_bullet_words": 3.8,
+    "max_slide_chars": 135,
+    "notes_ratio": 1.0,
+    "image_query_ratio": 1.0,
+    "empty_titles": 0
+  },
+  "raw": "{\n  \"title\": \"Arany János: A walesi bárdok elemzése\",\n  \"subtitle\": \"1857-es mű, Wales és Magyarország összehasonlítása\",\n  \"slides\": [\n    {\n      \"title\": \"Keletkezés\",\n      \"bullets\": [\"1857-es Bach-korszak bírálata\", \"V. Edward walesi körútja\"],\n      \"notes\": \"Mű keletkezésének kontextusa és hagyományai\",\n      \"layout\": \"title | section | content | image_left | image_right | quote | closing\",\n      \"image_query\": \"1857, Bach, Wales\"\n    },\n    {\n      \"title\": \"A három kérdés és az öt bárd válasza\",\n      \"bullets\": [\"Kérdések: Van-e most is Magyarországon bárd?\", \"Bárdok: Gwion, Taliesin, Aeddan, Cian, Gwyrdd\"],\n      \"notes\": \"Kérdések és bárdszövegek összehasonlítása\",\n      \"layout\": \"title | section | content | image_left | image_right | quote | closing\",\n      \"image_query\": \"5 bárdszöveg, Walesi bárdszöveg\"\n    },\n    {\n      \"title\": \"A hangsúlyos refrén\",\n      \"bullets\": [\"Van-e most is Magyarországon bárd?\", \"Refrén jelentősége a műben\"],\n      \"notes\": \"Refrén szerepe és jelentősége a műben\",\n      \"layout\": \"title | section | content | image_left | image_right | quote | closing\",\n      \"image_query\": \"repeating phrase, chorus\"\n    },\n    {\n      \"title\": \"A zárlat: a bárdok halála és a király félelme\",\n      \"bullets\": [\"Bárdok halála\", \"Király félelme\", \"Összehasonlítás Walesi és Magyarországi történelmi eseményekkel\"],\n      \"notes\": \"Bárdok halálának és király félelmének jelentősége\",\n      \"layout\": \"title | section | content | image_left | image_right | quote | closing\",\n      \"image_query\": \"dead bard, king's fear\"\n    },\n    {\n      \"title\": \"Allegória: Wales helyett Magyarország\",\n      \"bullets\": [\"Walesi történelmi események\", \"Magyarországi összefoglalás\", \"Allegorikus jelentősége\"],\n      \"notes\": \"Mű allegorikus jelentése és Magyarországnak a Walesi történelmhez hasonló helyzet\",\n      \"layout\": \"title | section | content | image_left | image_right | quote | closing\",\n      \"image_query\": \"allegory, symbolism\"\n    }\n  ]\n}",
+  "deck": {
+    "title": "Arany János: A walesi bárdok elemzése",
+    "subtitle": "1857-es mű, Wales és Magyarország összehasonlítása",
+    "author": "",
+    "audience": "10. évfolyam, magyar irodalom",
+    "lesson_minutes": 45,
+    "purpose": "ismetles",
+    "slides": [
+      {
+        "title": "Keletkezés",
+        "bullets": [
+          "1857-es Bach-korszak bírálata",
+          "V. Edward walesi körútja"
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "Mű keletkezésének kontextusa és hagyományai",
+        "layout": "title",
+        "minutes": 0,
+        "image_query": "1857, Bach, Wales",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "A három kérdés és az öt bárd válasza",
+        "bullets": [
+          "Kérdések: Van-e most is Magyarországon bárd?",
+          "Bárdok: Gwion, Taliesin, Aeddan, Cian, Gwyrdd"
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "Kérdések és bárdszövegek összehasonlítása",
+        "layout": "content",
+        "minutes": 0,
+        "image_query": "5 bárdszöveg, Walesi bárdszöveg",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "A hangsúlyos refrén",
+        "bullets": [
+          "Van-e most is Magyarországon bárd?",
+          "Refrén jelentősége a műben"
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "Refrén szerepe és jelentősége a műben",
+        "layout": "content",
+        "minutes": 0,
+        "image_query": "repeating phrase, chorus",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "A zárlat: a bárdok halála és a király félelme",
+        "bullets": [
+          "Bárdok halála",
+          "Király félelme",
+          "Összehasonlítás Walesi és Magyarországi történelmi eseményekkel"
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "Bárdok halálának és király félelmének jelentősége",
+        "layout": "content",
+        "minutes": 0,
+        "image_query": "dead bard, king's fear",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "Allegória: Wales helyett Magyarország",
+        "bullets": [
+          "Walesi történelmi események",
+          "Magyarországi összefoglalás",
+          "Allegorikus jelentősége"
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "Mű allegorikus jelentése és Magyarországnak a Walesi történelmhez hasonló helyzet",
+        "layout": "content",
+        "minutes": 0,
+        "image_query": "allegory, symbolism",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      }
+    ]
+  }
+}

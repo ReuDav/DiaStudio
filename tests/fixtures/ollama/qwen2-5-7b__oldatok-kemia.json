@@ -1,0 +1,166 @@
+{
+  "case": "oldatok-kemia",
+  "model": "qwen2.5:7b",
+  "model_digest": "845dbda0ea48",
+  "recorded_at": "2026-12-10T22:33:08+00:00",
+  "request": {
+    "topic": "Oldatok és tömegszázalék-számítás",
+    "outline": "Oldat, oldószer, oldott anyag fogalma.\nA tömegszázalék képlete és jelentése.\nSzámított példa: 20 g só 80 g vízben.\nHígítás: vizet adunk az oldathoz, a tömeg nő, a tömegszázalék csökken.\nGyakorló feladatok ellenőrzéssel.",
+    "slide_count": 5,
+    "language": "hu",
+    "audience": "8. évfolyam, kémia",
+    "lesson_minutes": 45,
+    "purpose": "gyakorlas"
+  },
+  "prompt_sha256": "9562ea7b0f3b15d77f62b27a6873a464cd33e5369d4994a7244ee8c3258fd8a7",
+  "attempts": 1,
+  "duration_s": 165.2,
+  "metrics": {
+    "slides": 5,
+    "requested": 5,
+    "layout_histogram": {
+      "title": 1,
+      "content": 4
+    },
+    "max_bullets": 3,
+    "avg_bullets": 2.2,
+    "max_bullet_words": 6,
+    "avg_bullet_words": 4.2,
+    "max_slide_chars": 78,
+    "notes_ratio": 1.0,
+    "image_query_ratio": 1.0,
+    "empty_titles": 0
+  },
+  "raw": "{\n  \"title\": \"Oldatok és tömegszázalék-számítás\",\n  \"subtitle\": \"8. évfolyamos kémia tanóra\",\n  \"slides\": [\n    {\n      \"title\": \"Oldatok\",\n      \"bullets\": [\"Oldat: oldószer + oldott anyag\", \"Oldószer: víz, has\", \"Oldott anyag: só, cukor\"],\n      \"notes\": \"Megintezzük a definíciókat, és megjelenítjük példákat az oldatokról.\",\n      \"layout\": \"title | section | content | image_left | image_right | quote | closing\",\n      \"image_query\": \"classroom students learning\"\n    },\n    {\n      \"title\": \"Tömegszázalék\",\n      \"bullets\": [\"Tömegszázalék képlete: (m1/m2) * 100\", \"m1: oldott anyag, m2: oldat\"],\n      \"notes\": \"Megmutatjuk a képletet, és gyakoroljuk a feladatokat.\",\n      \"layout\": \"title | section | content | image_left | image_right | quote | closing\",\n      \"image_query\": \"classroom students solving problems\"\n    },\n    {\n      \"title\": \"Példa\",\n      \"bullets\": [\"20 g só 80 g vízben\", \"Tömegszázalék: 25%\"],\n      \"notes\": \"Elmagyarázat a példához, és megjelenítjük a számítást.\",\n      \"layout\": \"title | section | content | image_left | image_right | quote | closing\",\n      \"image_query\": \"classroom students working on a problem\"\n    },\n    {\n      \"title\": \"Hígítás\",\n      \"bullets\": [\"Vizet adunk az oldathoz\", \"A tömeg nő, a tömegszázalék csökken\"],\n      \"notes\": \"Megmutatjuk a hígítás hatását, és megjelenítjük a számítást.\",\n      \"layout\": \"title | section | content | image_left | image_right | quote | closing\",\n      \"image_query\": \"classroom students observing changes\"\n    },\n    {\n      \"title\": \"Gyakorlás\",\n      \"bullets\": [\"Gyakorló feladatok ellenőrzéssel\", \"Mintafeladatok és megoldások\"],\n      \"notes\": \"Gyakoroljuk a tananyagot, és segítjük a megoldási folyamatot.\",\n      \"layout\": \"title | section | content | image_left | image_right | quote | closing\",\n      \"image_query\": \"classroom students practicing\"\n    }\n  ]\n}",
+  "deck": {
+    "title": "Oldatok és tömegszázalék-számítás",
+    "subtitle": "8. évfolyamos kémia tanóra",
+    "author": "",
+    "audience": "8. évfolyam, kémia",
+    "lesson_minutes": 45,
+    "purpose": "gyakorlas",
+    "slides": [
+      {
+        "title": "Oldatok",
+        "bullets": [
+          "Oldat: oldószer + oldott anyag",
+          "Oldószer: víz, has",
+          "Oldott anyag: só, cukor"
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "Megintezzük a definíciókat, és megjelenítjük példákat az oldatokról.",
+        "layout": "title",
+        "minutes": 0,
+        "image_query": "classroom students learning",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "Tömegszázalék",
+        "bullets": [
+          "Tömegszázalék képlete: (m1/m2) * 100",
+          "m1: oldott anyag, m2: oldat"
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "Megmutatjuk a képletet, és gyakoroljuk a feladatokat.",
+        "layout": "content",
+        "minutes": 0,
+        "image_query": "classroom students solving problems",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "Példa",
+        "bullets": [
+          "20 g só 80 g vízben",
+          "Tömegszázalék: 25%"
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "Elmagyarázat a példához, és megjelenítjük a számítást.",
+        "layout": "content",
+        "minutes": 0,
+        "image_query": "classroom students working on a problem",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "Hígítás",
+        "bullets": [
+          "Vizet adunk az oldathoz",
+          "A tömeg nő, a tömegszázalék csökken"
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "Megmutatjuk a hígítás hatását, és megjelenítjük a számítást.",
+        "layout": "content",
+        "minutes": 0,
+        "image_query": "classroom students observing changes",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "Gyakorlás",
+        "bullets": [
+          "Gyakorló feladatok ellenőrzéssel",
+          "Mintafeladatok és megoldások"
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "Gyakoroljuk a tananyagot, és segítjük a megoldási folyamatot.",
+        "layout": "content",
+        "minutes": 0,
+        "image_query": "classroom students practicing",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      }
+    ]
+  }
+}

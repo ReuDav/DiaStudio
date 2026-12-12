@@ -18,16 +18,6 @@
   "metrics": {
     "slides": 8,
     "requested": 8,
-    "layouts": [
-      "title",
-      "content",
-      "section",
-      "content",
-      "content",
-      "quote",
-      "image_right",
-      "closing"
-    ],
     "layout_histogram": {
       "title": 1,
       "content": 3,
@@ -43,8 +33,7 @@
     "max_slide_chars": 55,
     "notes_ratio": 1.0,
     "image_query_ratio": 1.0,
-    "empty_titles": 0,
-    "content_without_bullets": 0
+    "empty_titles": 0
   },
   "raw": "{\n  \"title\": \"A Fotoszintézis Titkai\",\n  \"subtitle\": \"Növények saját táplálkozása\",\n  \"slides\": [\n    {\n      \"title\": \"Mi a fotoszintézis?\",\n      \"bullets\": [\"Növények fényt használnak.\"],\n      \"notes\": \"Magyarázd el, hogy a növények nem esznek, hanem saját maguk készítik el az élelmet.\",\n      \"layout\": \"title\",\n      \"image_query\": \"plant sunlight energy\"\n    },\n    {\n      \"title\": \"A Klorofill szerepe\",\n      \"bullets\": [\"Zöld szín a növényekben.\"],\n      \"notes\": \"Hasonlítsd össze a klorofilllel a napfény szűrővel, ami csak bizonyos színeket enged át.\",\n      \"layout\": \"content\",\n      \"image_query\": \"chlorophyll leaf structure\"\n    },\n    {\n      \"title\": \"Két Fázis: Világos és Sötét\",\n      \"bullets\": [\"Világos: víz bontása.\"],\n      \"notes\": \"Rövid bevezetés a két fázisba, hangsúlyozva, hogy különböző körülményekre van szükség.\",\n      \"layout\": \"section\",\n      \"image_query\": \"photosynthesis phases diagram\"\n    },\n    {\n      \"title\": \"A Világos Fázis\",\n      \"bullets\": [\"ATP és NADPH keletkezik.\"],\n      \"notes\": \"Magyarázd el, hogy ezek az anyagok energiát hordoznak a következő fázishoz.\",\n      \"layout\": \"content\",\n      \"image_query\": \"light dependent reaction\"\n    },\n    {\n      \"title\": \"A Sötét Fázis (Calvin-ciklus)\",\n      \"bullets\": [\"Szén-dioxidból cukor.\"],\n      \"notes\": \"Hangsúlyozd, hogy a sötét fázis nem feltétlenül sötétben zajlik, csak fény nélkül nem működik.\",\n      \"layout\": \"content\",\n      \"image_query\": \"calvin cycle diagram\"\n    },\n    {\n      \"title\": \"A Fotoszintézis Egyenlete\",\n      \"bullets\": [\"6 CO2 + 6 H2O → C6H12O6 + 6 O2\"],\n      \"notes\": \"Mutasd meg az egyenletet, és magyarázd el a szereplőket (szén-dioxid, víz, cukor, oxigén).\",\n      \"layout\": \"quote\",\n      \"image_query\": \"photosynthesis equation graphic\"\n    },\n    {\n      \"title\": \"Hatásfok és Ökoszisztéma\",\n      \"bullets\": [\"Növényi tápláléklánc alapja.\"],\n      \"notes\": \"Beszélj a fotoszintézis hatásáról az ökoszisztémára, és a táplálékláncon keresztül más élőlényekre.\",\n      \"layout\": \"image_right\",\n      \"image_query\": \"food chain plants animals\"\n    },\n    {\n      \"title\": \"Köszönöm a Figyelmet!\",\n      \"bullets\": [],\n      \"notes\": \"Beszélj arról, hogy a fotoszintézis elengedhetetlen az élethez.\",\n      \"layout\": \"closing\",\n      \"image_query\": \"students learning biology\"\n    }\n  ]\n}",
   "deck": {

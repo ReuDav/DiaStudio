@@ -18,14 +18,6 @@
   "metrics": {
     "slides": 6,
     "requested": 6,
-    "layouts": [
-      "title",
-      "image_right",
-      "content",
-      "section",
-      "quote",
-      "closing"
-    ],
     "layout_histogram": {
       "title": 1,
       "image_right": 1,
@@ -41,8 +33,7 @@
     "max_slide_chars": 56,
     "notes_ratio": 1.0,
     "image_query_ratio": 1.0,
-    "empty_titles": 0,
-    "content_without_bullets": 0
+    "empty_titles": 0
   },
   "raw": "{\"title\": \"Az 1848–49-es Forradalom: Okok és Célok\",\"subtitle\": \"Egy rövid összefoglaló a 7. évfolyam számára\",\"slides\": [{\"title\": \"Reformkor és Ellenállás\",\"bullets\": [\"Reformkori elvárások teljesültek.\"],  \"notes\": \"Röviden emlékeztess a reformkor eredményeire, majd mutasd be a bécsi kormány ellenkezését.\", \"layout\": \"section\", \"image_query\": \"historical timeline illustration\"}, {\"title\": \"A Márciusi Forradalom\",\"bullets\": [\"Pest-Budán utcai harcok.\"],  \"notes\": \"Fókuszban a március 15-ei események, a diákok számára érthető módon.\", \"layout\": \"image_right\", \"image_query\": \"hungarian revolution march\"}, {\"title\": \"Áprilisi Törvények\",\"bullets\": [\"Felelős kormány alakul.\"],  \"notes\": \"Magyarázd el, mit jelent a felelős kormány és miért volt fontos ez az intézkedés.\", \"layout\": \"content\", \"image_query\": \"hungarian parliament building\"}, {\"title\": \"Polgárháború\",\"bullets\": [\"Horvát és szerb felkelések.\"],  \"notes\": \"Mutasd be a belső konfliktusokat, amelyek megnehezítették a forradalom sikerét.\", \"layout\": \"section\", \"image_query\": \"historical map europe\"}, {\"title\": \"Osztrák Ellentámadás\",\"bullets\": [\"Függetlenségi háború kezdete.\"],  \"notes\": \"Magyarázd el, miért kellett osztrák segítséget hívni és mi történt a függetlenségi háború során.\", \"layout\": \"quote\", \"image_query\": \"battle scene painting\"}, {\"title\": \"Összegzés\",\"bullets\": [\"Okok: Reformkor, ellenállás.\"],  \"notes\": \"Foglaljuk össze a legfontosabb okokat, célokat és rövid következményeket. Hozzájáruló tényezők felidézése.\", \"layout\": \"closing\", \"image_query\": \"historical flags waving\"}]}",
   "deck": {
