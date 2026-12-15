@@ -12,6 +12,11 @@ Használat (a repó gyökeréből):
     python tools/ollama_benchmark.py --models llama3.1:8b
     python tools/ollama_benchmark.py --only fotoszintezis
     python tools/ollama_benchmark.py --timeout 3600
+    python tools/ollama_benchmark.py --resume
+
+Esetenként alapból 2 futás készül (--runs), hogy a jelentés valódi
+parse-arányt és időszórást mutasson. A --resume kihagyja a már rögzített
+futásokat (azonos prompt és modell-digest mellett).
 
 A --timeout egy válasz várakozási ideje másodpercben (alapérték 1800 s).
 Nagyobb modell CPU-n ennél is lassabb lehet: ilyenkor emeld meg.
@@ -25,6 +30,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import statistics
 import sys
 import time
 from collections import Counter
@@ -50,10 +56,24 @@ DEFAULT_MODELS = (
     "llama3.1:8b",
     "jobautomation/OpenEuroLLM-Hungarian:latest",
     "qwen2.5:7b",
+    "gemma3:12b",
 )
 # Egy válasz várakozási ideje. A 8B modellek CPU-n 10 percig is futnak, a 12B
-# ennél lassabb, ezért az alapérték bőven a mért legnagyobb idő (588 s) felett van.
+# ennél lassabb, ezért az alapérték bőven a mért legnagyobb idő (731 s) felett van.
 DEFAULT_TIMEOUT = 1800
+# Esetenként ennyi futás készül: enélkül nem látszik a parse-arány és a szórás.
+DEFAULT_RUNS = 2
+# Ezeknél az eseteknél a siker modelltől és próbától függ (a modell néha nem ad
+# érvényes JSON-t), ezért háromszor futnak, és a jelentés pl. 2/3 arányt mutat.
+FLAKY_CASES = frozenset({"walesi-bardok"})
+FLAKY_RUNS = 3
+
+
+def runs_for_case(case_id: str, runs: int | None = None) -> int:
+    """Esetenkénti futásszám. Kézi `--runs` felülírja az alapértéket."""
+    if runs is not None:
+        return max(1, runs)
+    return FLAKY_RUNS if case_id in FLAKY_CASES else DEFAULT_RUNS
 
 # Valós tanórai esetek: tantárgy, évfolyam, óracél, időkeret, vázlat.
 CASES: tuple[dict, ...] = (
@@ -244,11 +264,18 @@ def run_case(model: str, case: dict, base_url: str, timeout: int) -> Run:
     )
 
 
-def write_fixture(run: Run, request: GenerationRequest, digest: str, fixture_dir: Path) -> Path:
-    path = fixture_dir / f"{slug(run.model)}__{run.case_id}.json"
+def fixture_path(model: str, case_id: str, run_index: int, fixture_dir: Path) -> Path:
+    return fixture_dir / f"{slug(model)}__{case_id}__run{run_index}.json"
+
+
+def write_fixture(
+    run: Run, request: GenerationRequest, digest: str, fixture_dir: Path, run_index: int
+) -> Path:
+    path = fixture_path(run.model, run.case_id, run_index, fixture_dir)
     payload = {
         "case": run.case_id,
         "model": run.model,
+        "run": run_index,
         "model_digest": digest,
         "recorded_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "request": asdict(request),
@@ -265,6 +292,68 @@ def write_fixture(run: Run, request: GenerationRequest, digest: str, fixture_dir
     return path
 
 
+def _mean(values: list[float]) -> float:
+    return sum(values) / len(values) if values else 0.0
+
+
+def _short_error(message: str, limit: int) -> str:
+    """A hibaüzenet első része, szóhatáron elvágva, hogy olvasható maradjon."""
+    text = " ".join(message.split())
+    if len(text) <= limit:
+        return text
+    cut = text[:limit]
+    if " " in cut:
+        cut = cut[: cut.rfind(" ")]
+    return cut.rstrip(" ,;:–-") + "…"
+
+
+ERROR_TIMEOUT = "időtúllépés"
+ERROR_JSON = "JSON-hiba"
+ERROR_CONNECTION = "kapcsolódási hiba"
+ERROR_OTHER = "egyéb hiba"
+
+# Mit kell tenni, ha ez a hiba jön elő. A jelentés ezt is kiírja.
+ERROR_ADVICE = {
+    ERROR_TIMEOUT: "a modell nem válaszolt a megadott időn belül – emeld a "
+    "`--timeout` értékét, vagy használj gyorsabb/kevesebb paraméteres modellt",
+    ERROR_JSON: "a modell válasza nem alakítható diákká – másik modell vagy "
+    "egyszerűbb prompt/vázlat kell, a nyers válasz a fixture-ben megvan",
+    ERROR_CONNECTION: "az Ollama nem futott vagy a kapcsolat megszakadt – indítsd "
+    "újra az Ollamát, majd futtasd újra a mérést `--resume` kapcsolóval",
+    ERROR_OTHER: "nézd meg a hibaüzenetet és a nyers választ a fixture-ben",
+}
+
+
+def error_kind(message: str) -> str:
+    """A hiba fajtája a hibaüzenet szövegéből, hogy látszódjon, mit kell javítani."""
+    text = message.lower()
+    if not text:
+        return ERROR_OTHER
+    if "nem válaszolt" in text or "timeout" in text or "timed out" in text:
+        return ERROR_TIMEOUT
+    if "json" in text or "feldolgozható" in text:
+        return ERROR_JSON
+    if "kapcsol" in text or "connection" in text:
+        return ERROR_CONNECTION
+    return ERROR_OTHER
+
+
+def _error_label(message: str, limit: int) -> str:
+    return f"**{error_kind(message)}:** {_short_error(message, limit)}"
+
+
+def _spread(values: list[float]) -> str:
+    """Átlag ± szórás (min–max), másodpercben."""
+    if not values:
+        return "–"
+    if len(values) == 1:
+        return f"{values[0]:.0f} s"
+    return (
+        f"{_mean(values):.0f} ± {statistics.pstdev(values):.0f} s "
+        f"({min(values):.0f}–{max(values):.0f})"
+    )
+
+
 def write_report(runs: list[Run], models: dict[str, str], report_path: Path) -> None:
     lines = [
         "# Valódi Ollama-modelles generálás mérése",
@@ -277,64 +366,159 @@ def write_report(runs: list[Run], models: dict[str, str], report_path: Path) -> 
         "`tests/fixtures/ollama/` mappában, a regressziós ellenőrzés a "
         "`tests/test_ollama_fixtures.py` fájlban van.",
         "",
+        "Minden eset többször fut. A **parse-arány** a sikeres futások aránya "
+        "(pl. 2/2), az **idő** a futások átlaga ± szórása, zárójelben a legrövidebb "
+        "és a leghosszabb futás. A diák/pont/jegyzet oszlopok a sikeres futások "
+        "legrosszabb értékét mutatják. A sikertelen futásoknál a hiba fajtája is "
+        "szerepel: **időtúllépés** (a modell nem válaszolt időben), **JSON-hiba** "
+        "(a válasz nem alakítható diákká), **kapcsolódási hiba** vagy **egyéb hiba**."
+        "Az ingadozó esetek (pl. walesi-bardok) háromszor futnak, mert a siker "
+        "modelltől és próbától függ, ezért ott pl. 2/3 arány is állhat.",
+        "",
         "## Modellek",
         "",
         "| Modell | Digest |",
         "| --- | --- |",
     ]
     lines += [f"| `{name}` | `{digest[:12]}` |" for name, digest in models.items()]
+
+    groups: dict[tuple[str, str], list[Run]] = {}
+    for run in runs:
+        groups.setdefault((run.model, run.case_id), []).append(run)
+
     lines += [
         "",
         "## Esetenkénti eredmény",
         "",
-        "| Modell | Eset | Parse | Diák (kért) | Idő | Elrendezések | Pont/dia max | Szó/pont max | "
-        "Leghosszabb dia | Jegyzet | Képkulcsszó |",
+        "| Modell | Eset | Parse | Diák (kért) | Idő | Elrendezések | Pont/dia max | "
+        "Szó/pont max | Leghosszabb dia | Jegyzet | Képkulcsszó |",
         "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
-    for run in runs:
-        if not run.ok:
+    failed_notes: list[str] = []
+    for (model, case_id), group in sorted(groups.items()):
+        ok_runs = [run for run in group if run.ok]
+        parse = f"{len(ok_runs)}/{len(group)}"
+        time_cell = _spread([run.duration_s for run in group])
+        if not ok_runs:
+            errors = "; ".join(
+                sorted({_error_label(run.error, 60) for run in group if run.error})
+            )
+            failed_notes.append(
+                f"- `{model}` / {case_id}: {len(group)}/{len(group)} futás hibás – {errors}"
+            )
             lines.append(
-                f"| `{run.model}` | {run.case_id} | **hiba** | – | {run.duration_s:.1f} s | "
-                f"`{run.error[:80]}` | – | – | – | – | – |"
+                f"| `{model}` | {case_id} | **0/{len(group)}** | – | {time_cell} | "
+                f"{errors} | – | – | – | – | – |"
             )
             continue
-        m = run.metrics
-        lines.append(
-            f"| `{run.model}` | {run.case_id} | ok ({run.attempts} próba) | "
-            f"{m['slides']} ({m['requested']}) | {run.duration_s:.1f} s | "
-            f"{', '.join(f'{k}×{v}' for k, v in sorted(m['layout_histogram'].items()))} | "
-            f"{m['max_bullets']} | {m['max_bullet_words']} | {m['max_slide_chars']} kar. | "
-            f"{int(m['notes_ratio'] * 100)}% | {int(m['image_query_ratio'] * 100)}% |"
+        if len(ok_runs) < len(group):
+            errors = "; ".join(
+                sorted({_error_label(run.error, 80) for run in group if run.error})
+            )
+            failed_notes.append(
+                f"- `{model}` / {case_id}: {len(group) - len(ok_runs)}/{len(group)} futás "
+                f"hibás – {errors}"
+            )
+        metrics = [run.metrics for run in ok_runs]
+        slides = [m["slides"] for m in metrics]
+        slide_cell = (
+            f"{slides[0]} ({metrics[0]['requested']})"
+            if min(slides) == max(slides)
+            else f"{min(slides)}–{max(slides)} ({metrics[0]['requested']})"
         )
+        layouts = metrics[0]["layout_histogram"]
+        lines.append(
+            f"| `{model}` | {case_id} | {parse} | {slide_cell} | {time_cell} | "
+            f"{', '.join(f'{k}×{v}' for k, v in sorted(layouts.items()))} | "
+            f"{max(m['max_bullets'] for m in metrics)} | "
+            f"{max(m['max_bullet_words'] for m in metrics)} | "
+            f"{max(m['max_slide_chars'] for m in metrics)} kar. | "
+            f"{int(min(m['notes_ratio'] for m in metrics) * 100)}% | "
+            f"{int(min(m['image_query_ratio'] for m in metrics) * 100)}% |"
+        )
+
+    if failed_notes:
+        lines += ["", "Sikertelen futások:", "", *failed_notes]
+
+        counts = Counter(error_kind(run.error) for run in runs if not run.ok)
+        lines += ["", "Hibák fajtája:", ""]
+        for kind in (ERROR_TIMEOUT, ERROR_JSON, ERROR_CONNECTION, ERROR_OTHER):
+            if counts[kind]:
+                lines.append(f"- **{kind}** ({counts[kind]} futás): {ERROR_ADVICE[kind]}")
 
     lines += [
         "",
         "## Modellenkénti összesítés",
         "",
-        "| Modell | Futás | Parse-siker | Átlagidő | Átlag diák | Pont/dia átlag | Szó/pont átlag | "
-        "Jegyzet | Képkulcsszó | Üres cím |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| Modell | Futás | Parse-siker | Átlagidő | Szórás | Min–max | Átlag diák | "
+        "Pont/dia átlag | Szó/pont átlag | Jegyzet | Képkulcsszó |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
-    for model in models:
-        model_runs = [r for r in runs if r.model == model]
-        ok_runs = [r for r in model_runs if r.ok]
+    for model, digest in models.items():
+        model_runs = [run for run in runs if run.model == model]
+        ok_runs = [run for run in model_runs if run.ok]
+        if not model_runs:
+            continue
+        times = [run.duration_s for run in model_runs]
+        parse_cell = (
+            f"{len(ok_runs)}/{len(model_runs)} "
+            f"({round(len(ok_runs) / len(model_runs) * 100)}%)"
+        )
+        time_cells = (
+            f"{_mean(times):.0f} s | {statistics.pstdev(times):.0f} s | "
+            f"{min(times):.0f}–{max(times):.0f} s"
+        )
         if not ok_runs:
-            lines.append(f"| `{model}` | {len(model_runs)} | 0% | – | – | – | – | – | – | – |")
+            lines.append(
+                f"| `{model}` | {len(model_runs)} | {parse_cell} | – | – | – | "
+                "– | – | – | – | – |"
+            )
             continue
 
         def avg(key: str) -> float:
-            return sum(r.metrics[key] for r in ok_runs) / len(ok_runs)
+            return _mean([run.metrics[key] for run in ok_runs])
 
-        avg_time = sum(r.duration_s for r in ok_runs) / len(ok_runs)
         lines.append(
-            f"| `{model}` | {len(model_runs)} | {len(ok_runs)}/{len(model_runs)} | "
-            f"{avg_time:.0f} s | {avg('slides'):.1f} | {avg('avg_bullets'):.2f} | "
+            f"| `{model}` | {len(model_runs)} | {parse_cell} | {time_cells} | "
+            f"{avg('slides'):.1f} | {avg('avg_bullets'):.2f} | "
             f"{avg('avg_bullet_words'):.1f} | "
-            f"{int(avg('notes_ratio') * 100)}% | {int(avg('image_query_ratio') * 100)}% | "
-            f"{int(sum(r.metrics['empty_titles'] for r in ok_runs))} |"
+            f"{int(avg('notes_ratio') * 100)}% | {int(avg('image_query_ratio') * 100)}% |"
         )
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def run_from_fixture(data: dict) -> Run:
+    return Run(
+        model=data["model"],
+        case_id=data["case"],
+        ok=bool(data.get("ok", bool(data.get("metrics")))),
+        attempts=int(data.get("attempts", 1)),
+        duration_s=float(data.get("duration_s", 0.0)),
+        error=str(data.get("error", "")),
+        metrics=data.get("metrics"),
+        raw=data.get("raw", ""),
+        prompt_sha256=data.get("prompt_sha256", ""),
+        deck=data.get("deck"),
+    )
+
+
+def recorded_run(
+    model: str,
+    case: dict,
+    digest: str,
+    run_index: int,
+    fixture_dir: Path,
+) -> Run | None:
+    """A már rögzített futás, ha azonos modell-digest és prompt tartozik hozzá."""
+    path = fixture_path(model, case["id"], run_index, fixture_dir)
+    if not path.is_file():
+        return None
+    data = json.loads(path.read_text(encoding="utf-8"))
+    expected = hashlib.sha256(build_prompt(case["request"]).encode("utf-8")).hexdigest()
+    if data.get("prompt_sha256") != expected or data.get("model_digest") != digest:
+        return None
+    return run_from_fixture(data)
 
 
 def load_runs(fixture_dir: Path) -> tuple[list[Run], dict[str, str]]:
@@ -346,20 +530,7 @@ def load_runs(fixture_dir: Path) -> tuple[list[Run], dict[str, str]]:
             continue
         data = json.loads(path.read_text(encoding="utf-8"))
         digests.setdefault(data["model"], data.get("model_digest", ""))
-        runs.append(
-            Run(
-                model=data["model"],
-                case_id=data["case"],
-                ok=bool(data.get("ok", bool(data.get("metrics")))),
-                attempts=int(data.get("attempts", 1)),
-                duration_s=float(data.get("duration_s", 0.0)),
-                error=str(data.get("error", "")),
-                metrics=data.get("metrics"),
-                raw=data.get("raw", ""),
-                prompt_sha256=data.get("prompt_sha256", ""),
-                deck=data.get("deck"),
-            )
-        )
+        runs.append(run_from_fixture(data))
     return runs, digests
 
 
@@ -394,9 +565,18 @@ def model_digests(base_url: str) -> dict[str, str]:
 
 
 def measure_models(
-    models: list[str], cases: list[dict], base_url: str, timeout: int, fixture_dir: Path
+    models: list[str],
+    cases: list[dict],
+    base_url: str,
+    timeout: int,
+    fixture_dir: Path,
+    runs_per_case: int | None = None,
+    resume: bool = False,
 ) -> tuple[list[Run], dict[str, str], bool]:
-    """Modell × eset futtatása és rögzítése. Harmadik érték: hiányzott-e modell."""
+    """Modell × eset × ismétlés futtatása és rögzítése. Harmadik érték: hiányzott-e modell.
+
+    `runs_per_case=None` esetén a `runs_for_case` dönt: ingadozó esetnél több futás.
+    """
     available = model_digests(base_url)
     fixture_dir.mkdir(parents=True, exist_ok=True)
     runs: list[Run] = []
@@ -409,16 +589,28 @@ def measure_models(
             continue
         digests[model] = available[model]
         for case in cases:
-            print(f"[{model}] {case['id']} …", flush=True)
-            run = run_case(model, case, base_url, timeout)
-            runs.append(run)
-            path = write_fixture(run, case["request"], available[model], fixture_dir)
-            outcome = (
-                f"OK  {run.metrics['slides']} dia, próbák: {run.attempts}"
-                if run.ok
-                else f"HIBA  {run.error[:200]}"
-            )
-            print(f"  {outcome}  {run.duration_s:.1f} s → {path.name}", flush=True)
+            for run_index in range(1, runs_for_case(case["id"], runs_per_case) + 1):
+                existing = (
+                    recorded_run(model, case, available[model], run_index, fixture_dir)
+                    if resume
+                    else None
+                )
+                if existing:
+                    runs.append(existing)
+                    print(f"[{model}] {case['id']} (futás {run_index}) kihagyva, már rögzítve")
+                    continue
+                print(f"[{model}] {case['id']} (futás {run_index}) …", flush=True)
+                run = run_case(model, case, base_url, timeout)
+                runs.append(run)
+                path = write_fixture(
+                    run, case["request"], available[model], fixture_dir, run_index
+                )
+                outcome = (
+                    f"OK  {run.metrics['slides']} dia, próbák: {run.attempts}"
+                    if run.ok
+                    else f"HIBA  {run.error[:200]}"
+                )
+                print(f"  {outcome}  {run.duration_s:.1f} s → {path.name}", flush=True)
     return runs, digests, missing
 
 
@@ -434,6 +626,20 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--only", default="", help="csak a megadott eset(ek), vesszővel elválasztva"
+    )
+    parser.add_argument(
+        "--runs",
+        type=int,
+        default=None,
+        help=(
+            f"esetenként ennyi futás készül (alapból {DEFAULT_RUNS}, az ingadozó "
+            f"eseteknél {FLAKY_RUNS})"
+        ),
+    )
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="a már rögzített futások kihagyása (azonos prompt és modell-digest mellett)",
     )
     parser.add_argument("--fixtures", default=str(FIXTURE_DIR))
     parser.add_argument("--report", default=str(DEFAULT_REPORT))
@@ -463,13 +669,26 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         models = [name.strip() for name in args.models.split(",") if name.strip()]
         runs, digests, missing = measure_models(
-            models, cases, args.base_url, args.timeout, fixture_dir
+            models,
+            cases,
+            args.base_url,
+            args.timeout,
+            fixture_dir,
+            runs_per_case=args.runs,
+            resume=args.resume,
         )
         failed = missing or any(not run.ok for run in runs)
 
     write_manifest(fixture_dir)
-    write_report(runs, digests, Path(args.report))
-    print(f"Jelentés: {args.report} ({len(runs)} futás)")
+    # A jelentés mindig a teljes készletből készül, akkor is, ha most csak egy
+    # eset futott (`--only`), különben a többi eset kiesne a táblázatból.
+    all_runs, all_digests = load_runs(fixture_dir)
+    if not all_runs:
+        all_runs, all_digests = runs, digests
+    ordered = {name: all_digests[name] for name in DEFAULT_MODELS if name in all_digests}
+    ordered.update({k: v for k, v in all_digests.items() if k not in ordered})
+    write_report(all_runs, ordered, Path(args.report))
+    print(f"Jelentés: {args.report} ({len(all_runs)} futás)")
     return 1 if failed else 0
 
 

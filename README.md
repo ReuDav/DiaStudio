@@ -363,9 +363,9 @@ python -m pytest
 
 A generálás valós modellekkel is mérhető: a `tools/ollama_benchmark.py` a
 beépített tanórai eseteken (biológia 9., történelem 7., matematika 8., földrajz 7.,
-magyar irodalom 10., kémia 8.) három modellel (llama3.1:8b, OpenEuroLLM-Hungarian,
-qwen2.5:7b) végigfuttatja a teljes láncot – prompt, Ollama, javító réteg, Pydantic,
-diaszám- és címdia-korrekció –, méri a parse-sikert, a diaszámot, az elrendezéseket,
+magyar irodalom 10., kémia 8.) négy modellel (llama3.1:8b, OpenEuroLLM-Hungarian,
+qwen2.5:7b, gemma3:12b) végigfuttatja a teljes láncot – prompt, Ollama, javító
+réteg, Pydantic, diaszám- és címdia-korrekció –, méri a parse-sikert, a diaszámot, az elrendezéseket,
 a pontok/szavak hosszát, a jegyzeteket és a képkulcsszavakat, majd a nyers
 válaszokat a `tests/fixtures/ollama/` mappába rögzíti.
 
@@ -374,13 +374,37 @@ python tools/ollama_benchmark.py                       # minden eset, minden mod
 python tools/ollama_benchmark.py --models llama3.1:8b  # egy modell
 python tools/ollama_benchmark.py --only fotoszintezis  # egy eset
 python tools/ollama_benchmark.py --timeout 3600        # lassú, CPU-s modellhez
+python tools/ollama_benchmark.py --resume              # a meglévő futások kihagyása
 python tools/ollama_benchmark.py --report-only         # jelentés a rögzítettekből
 ```
 
+A mérés előtt töltsd le mind a négy modellt, különben az alapértelmezett
+futás hiányzó modellként áll meg (`[HIBA] … nincs telepítve`, és hibakóddal lép ki):
+
+```bash
+ollama pull llama3.1:8b
+ollama pull jobautomation/OpenEuroLLM-Hungarian:latest
+ollama pull qwen2.5:7b
+ollama pull gemma3:12b
+```
+
+A `gemma3:12b` 8,2 GB, ezért a letöltés tovább tart. Letöltés után az
+`ollama list` kiírja a négy modellt; ha valamelyik hiányzik, a fenti
+`ollama pull` paranccsal pótolható, majd a mérés `--resume` kapcsolóval
+folytatható.
+
+Esetenként alapból két futás készül, az ingadozó `walesi-bardok` esetnél három
+(`--runs` mindent felülír). Így a jelentés valódi parse-arányt mutat (pl. `2/3`),
+az időt pedig átlag ± szórás és min–max formában. Egy futás csak akkor kerül újra sorra, ha a prompt vagy a modell
+digestje megváltozott; ezt a `--resume` biztosítja.
+
 A `--timeout` egy válasz várakozási ideje másodpercben, alapértéke 1800 s.
-A 8B modellek CPU-n 10 percig is futnak, a 12B ennél lassabb. Ha a futás
-időtúllépéssel szakad meg (`ok: false`, „nem válaszolt … másodpercen belül”),
-emeld meg az értéket. A teljes készlet így akár egy óránál is tovább tart.
+A mért futások CPU-n: a 7–8B modellek 118–612 s, a 12B gemma3:12b 264–731 s.
+Ha a futás időtúllépéssel szakad meg (`ok: false`, „nem válaszolt …
+másodpercen belül”), emeld meg az értéket. A teljes készlet (4 modell × 6 eset,
+esetenként 2 futás és a walesi-bardok 3. futása, összesen 52 futás) CPU-n
+mintegy 4 és fél órát vesz igénybe; megszakítás után a `--resume` a hiányzó
+futásokkal folytatja.
 
 A jelentés a `docs/ollama-meres.md` fájlba kerül. A rögzített kimenetekből a
 `tests/test_ollama_fixtures.py` **Ollama nélkül** ellenőrzi, hogy a prompt nem
@@ -388,7 +412,9 @@ csúszott el (SHA-256), a nyers válasz ugyanarra a diasorra vezet, és az eredm
 tanórai használatra kész (pontos diaszám, címdia elöl, max. 6 pont, jegyzet és
 képkulcsszó a diák többségén). A sikertelen futás is rögzítésre kerül
 (`ok: false` és a hibaüzenet) – ilyenkor a teszt a hibaüzenetet ellenőrzi, a
-diasort nem. Modellváltás vagy szándékos prompt-módosítás után a mérést újra kell
+diasort nem. A jelentés megadja a hiba fajtáját is – időtúllépés, JSON-hiba,
+kapcsolódási vagy egyéb hiba –, és mellé azt, mit kell javítani. A walesi-bardok esetre két modell (OpenEuroLLM, gemma3:12b) sem
+adott érvényes JSON-t; ez valós modellkorlát, ezért a hiba a készletben marad. Modellváltás vagy szándékos prompt-módosítás után a mérést újra kell
 futtatni, hogy a készlet az új állapotot tükrözze.
 
 A tesztek lefedik a Pydantic-modelleket (aliasok, diánkénti színek, illesztés),

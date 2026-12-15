@@ -1,0 +1,171 @@
+{
+  "case": "oldatok-kemia",
+  "model": "llama3.1:8b",
+  "run": 2,
+  "model_digest": "46e0c10c039e",
+  "recorded_at": "2026-12-12T19:03:12+00:00",
+  "request": {
+    "topic": "Oldatok és tömegszázalék-számítás",
+    "outline": "Oldat, oldószer, oldott anyag fogalma.\nA tömegszázalék képlete és jelentése.\nSzámított példa: 20 g só 80 g vízben.\nHígítás: vizet adunk az oldathoz, a tömeg nő, a tömegszázalék csökken.\nGyakorló feladatok ellenőrzéssel.",
+    "slide_count": 5,
+    "language": "hu",
+    "audience": "8. évfolyam, kémia",
+    "lesson_minutes": 45,
+    "purpose": "gyakorlas"
+  },
+  "prompt_sha256": "9562ea7b0f3b15d77f62b27a6873a464cd33e5369d4994a7244ee8c3258fd8a7",
+  "attempts": 1,
+  "duration_s": 121.5,
+  "ok": true,
+  "error": "",
+  "metrics": {
+    "slides": 5,
+    "requested": 5,
+    "layout_histogram": {
+      "title": 1,
+      "content": 3,
+      "closing": 1
+    },
+    "max_bullets": 3,
+    "avg_bullets": 2.4,
+    "max_bullet_words": 11,
+    "avg_bullet_words": 6.8,
+    "max_slide_chars": 195,
+    "notes_ratio": 1.0,
+    "image_query_ratio": 1.0,
+    "empty_titles": 0
+  },
+  "raw": "{\n  \"title\": \"Oldatok és tömegszázalék-számítás\",\n  \"subtitle\": \"Kémia 8. évfolyam\",\n  \"slides\": [\n    {\n      \"title\": \"Oldat fogalma\",\n      \"bullets\": [\n        \"Oldat: anyag, amelyben az oldószer oldja fel az oldott anyagot\",\n        \"Oldószer: anyag, amely oldja az oldott anyagot\",\n        \"Oldott anyag: anyag, amelyet az oldószer old fel\"\n      ],\n      \"notes\": \"Magyarázza el az oldat fogalmát!\",\n      \"layout\": \"title | section | content\",\n      \"image_query\": \"chemistry students\"\n    },\n    {\n      \"title\": \"Tömegszázalék\",\n      \"bullets\": [\n        \"Tömegszázalék: a tömegszázalék a tömegszázalék számításának eredménye\",\n        \"Képlet: (tömeg az oldott anyagban / tömeg az oldatban) x 100%\",\n        \"Jelentése: a tömegszázalék a tömeg arányát fejezi ki\"\n      ],\n      \"notes\": \"Magyarázza el a tömegszázalék képletét!\",\n      \"layout\": \"section | content | image_right\",\n      \"image_query\": \"math students\"\n    },\n    {\n      \"title\": \"Példa\",\n      \"bullets\": [\n        \"20 g só 80 g vízben\",\n        \"Tömegszázalék: (20 g / 100 g) x 100% = 20%\"\n      ],\n      \"notes\": \"Magyarázza el a példát!\",\n      \"layout\": \"content | image_left | quote\",\n      \"image_query\": \"chemistry experiment\"\n    },\n    {\n      \"title\": \"Hígítás\",\n      \"bullets\": [\n        \"Hígítás: vizet adunk az oldathoz\",\n        \"Tömeg nő, tömegszázalék csökken\"\n      ],\n      \"notes\": \"Magyarázza el a hígítást!\",\n      \"layout\": \"title | section | closing\",\n      \"image_query\": \"chemistry students\"\n    },\n    {\n      \"title\": \"Gyakorló feladatok\",\n      \"bullets\": [\n        \"Számított példák\",\n        \"Gyakorló feladatok ellenőrzéssel\"\n      ],\n      \"notes\": \"Magyarázza el a gyakorló feladatokat!\",\n      \"layout\": \"closing\",\n      \"image_query\": \"students working\"\n    }\n  ]\n}",
+  "deck": {
+    "title": "Oldatok és tömegszázalék-számítás",
+    "subtitle": "Kémia 8. évfolyam",
+    "author": "",
+    "audience": "8. évfolyam, kémia",
+    "lesson_minutes": 45,
+    "purpose": "gyakorlas",
+    "slides": [
+      {
+        "title": "Oldat fogalma",
+        "bullets": [
+          "Oldat: anyag, amelyben az oldószer oldja fel az oldott anyagot",
+          "Oldószer: anyag, amely oldja az oldott anyagot",
+          "Oldott anyag: anyag, amelyet az oldószer old fel"
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "Magyarázza el az oldat fogalmát!",
+        "layout": "title",
+        "minutes": 0,
+        "image_query": "chemistry students",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "Tömegszázalék",
+        "bullets": [
+          "Tömegszázalék: a tömegszázalék a tömegszázalék számításának eredménye",
+          "Képlet: (tömeg az oldott anyagban / tömeg az oldatban) x 100%",
+          "Jelentése: a tömegszázalék a tömeg arányát fejezi ki"
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "Magyarázza el a tömegszázalék képletét!",
+        "layout": "content",
+        "minutes": 0,
+        "image_query": "math students",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "Példa",
+        "bullets": [
+          "20 g só 80 g vízben",
+          "Tömegszázalék: (20 g / 100 g) x 100% = 20%"
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "Magyarázza el a példát!",
+        "layout": "content",
+        "minutes": 0,
+        "image_query": "chemistry experiment",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "Hígítás",
+        "bullets": [
+          "Hígítás: vizet adunk az oldathoz",
+          "Tömeg nő, tömegszázalék csökken"
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "Magyarázza el a hígítást!",
+        "layout": "content",
+        "minutes": 0,
+        "image_query": "chemistry students",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "Gyakorló feladatok",
+        "bullets": [
+          "Számított példák",
+          "Gyakorló feladatok ellenőrzéssel"
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "Magyarázza el a gyakorló feladatokat!",
+        "layout": "closing",
+        "minutes": 0,
+        "image_query": "students working",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      }
+    ]
+  }
+}

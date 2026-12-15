@@ -1,6 +1,7 @@
 {
-  "generated_at": "2026-12-10T23:45:36+00:00",
+  "generated_at": "2026-12-15T17:45:41+00:00",
   "models": {
+    "gemma3:12b": "b92b218582c5",
     "jobautomation/OpenEuroLLM-Hungarian:latest": "590af52ab4cd",
     "llama3.1:8b": "46e0c10c039e",
     "qwen2.5:7b": "845dbda0ea48"

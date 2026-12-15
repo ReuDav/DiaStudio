@@ -1,0 +1,24 @@
+{
+  "case": "walesi-bardok",
+  "model": "qwen2.5:7b",
+  "run": 3,
+  "model_digest": "845dbda0ea48",
+  "recorded_at": "2026-12-14T09:53:10+00:00",
+  "request": {
+    "topic": "Arany János: A walesi bárdok elemzése",
+    "outline": "Keletkezés: 1857, a Bach-korszak bírálata.\nA keret: V. Edward walesi körútja.\nA három kérdés és az öt bárd válasza.\nA hangsúlyos refrén („Van-e most is Magyarországon bárd?”).\nA zárlat: a bárdok halála és a király félelme.\nAz allegória: Wales helyett Magyarország.",
+    "slide_count": 5,
+    "language": "hu",
+    "audience": "10. évfolyam, magyar irodalom",
+    "lesson_minutes": 45,
+    "purpose": "ismetles"
+  },
+  "prompt_sha256": "d2c3cf60f163b1eea2bababd1108e56a3e4f3233530b8b9657dc087c6bb03327",
+  "attempts": 2,
+  "duration_s": 321.7,
+  "ok": false,
+  "error": "OllamaError: Az LLM válasza nem dolgozható fel diává. Részlet: A válasz nem alakítható JSON-ná: Expecting ',' delimiter: line 21 column 21 (char 820). Próbáld újra, vagy adj egyszerűbb vázlatot.",
+  "metrics": null,
+  "raw": "{\n  \"title\": \"Arany János: A walesi bárdok elemzése\",\n  \"subtitle\": \"1857-ben keletkezett, Bach-korszak bírálata\",\n  \"slides\": [\n    {\n      \"title\": \"Keletkezés\",\n      \"bullets\": [\"1857-ben keletkezett\", \"Bach-korszak bírálata\"],\n      \"notes\": \"Arany János 1857-ben keletkezett, a Bach-korszak bírálata során.\",\n      \"layout\": \"title | content | content\",\n      \"image_query\": \"book publication\"\n    },\n    {\n      \"title\": \"A keret: V. Edward walesi körútja\",\n      \"bullets\": [\"V. Edward walesi körútja\", \"A három kérdés és öt bárd válasza\"],\n      \"notes\": \"A mű V. Edward walesi körútjában kerül megjelenésre, a három kérdés és öt bárd válasza.\",\n      \"layout\": \"title | section | content | content\",\n      \"image_query\": \"wales landscape\"\n    },\n    {\n      \"title\": \"A hangsúlyos refrén\",\n      \"bullets\": [\"„Van-e most is Magyarországon bárd?”\", \"Refrén jelentése\"],\n      \"notes\": \"A hangsúlyos refrén „Van-e most is Magyarországon bárd?” jelenti azt, hogy a bárdság megszűnt Magyarországon.\",\n      \"layout\": \"title | content | content | quote\",\n      \"image_query\": \"question mark\"\n    },\n    {\n      \"title\": \"A zárlat: a bárdok halála és a király félelme\",\n      \"bullets\": [\"Bárdok halálának története\", \"Király félelme\"],\n      \"notes\": \"A műben a bárdok halálának története és a király félelme látható, amely a bárdság megszűnését jelenti.\",\n      \"layout\": \"title | section | content | content\",\n      \"image_query\": \"lock and key\"\n    },\n    {\n      \"title\": \"Allegória: Wales helyett Magyarország\",\n      \"bullets\": [\"Wales helyett Magyarország\", \"Allegorikus jelentése\"],\n      \"notes\": \"Wales helyett Magyarország szerepel a műben, allegorikusan jelentve a kulturális változásokat.\",\n      \"layout\": \"title | content | content | closing\",\n      \"image_query\": \"map of europe\"\n    }\n  ]\n}",
+  "deck": null
+}

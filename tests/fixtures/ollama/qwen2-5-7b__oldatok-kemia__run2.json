@@ -1,0 +1,170 @@
+{
+  "case": "oldatok-kemia",
+  "model": "qwen2.5:7b",
+  "run": 2,
+  "model_digest": "845dbda0ea48",
+  "recorded_at": "2026-12-14T08:48:28+00:00",
+  "request": {
+    "topic": "Oldatok és tömegszázalék-számítás",
+    "outline": "Oldat, oldószer, oldott anyag fogalma.\nA tömegszázalék képlete és jelentése.\nSzámított példa: 20 g só 80 g vízben.\nHígítás: vizet adunk az oldathoz, a tömeg nő, a tömegszázalék csökken.\nGyakorló feladatok ellenőrzéssel.",
+    "slide_count": 5,
+    "language": "hu",
+    "audience": "8. évfolyam, kémia",
+    "lesson_minutes": 45,
+    "purpose": "gyakorlas"
+  },
+  "prompt_sha256": "9562ea7b0f3b15d77f62b27a6873a464cd33e5369d4994a7244ee8c3258fd8a7",
+  "attempts": 1,
+  "duration_s": 118.0,
+  "ok": true,
+  "error": "",
+  "metrics": {
+    "slides": 5,
+    "requested": 5,
+    "layout_histogram": {
+      "title": 1,
+      "content": 4
+    },
+    "max_bullets": 3,
+    "avg_bullets": 2.4,
+    "max_bullet_words": 10,
+    "avg_bullet_words": 5.8,
+    "max_slide_chars": 115,
+    "notes_ratio": 1.0,
+    "image_query_ratio": 1.0,
+    "empty_titles": 0
+  },
+  "raw": "{\n  \"title\": \"Oldatok és tömegszázalék-számítás\",\n  \"subtitle\": \"8. évfolyam, kémia\",\n  \"slides\": [\n    {\n      \"title\": \"Oldatok alapjai\",\n      \"bullets\": [\"Oldat: oldószer + oldott anyag\", \"Oldószer: víz, szénhidrát, szén\", \"Oldott anyag: só, szénhidrát, zöldségek\"],\n      \"notes\": \"Ismerkedés az oldatok konstituenciájával, példák kihasználása.\",\n      \"layout\": \"title | section | content | image_left | image_right | quote | closing\",\n      \"image_query\": \"classroom students learning\"\n    },\n    {\n      \"title\": \"Tömegszázalék képlete\",\n      \"bullets\": [\"Tömegszázalék = (oldott anyag tömege / oldat tömege) × 100\", \"Példa: só, víz\"],\n      \"notes\": \"Képlet és példával megmutatjuk a számítást.\",\n      \"layout\": \"title | section | content | image_left | image_right | quote | closing\",\n      \"image_query\": \"classroom students solving math problems\"\n    },\n    {\n      \"title\": \"Számítás példa\",\n      \"bullets\": [\"20 g só 80 g vízben\", \"Tömegszázalék = (20 / 100) × 100 = 20%\"],\n      \"notes\": \"Számításokat ismertetünk, amelyek segítenek a megértéshez.\",\n      \"layout\": \"title | section | content | image_left | image_right | quote | closing\",\n      \"image_query\": \"classroom students working on chemistry problems\"\n    },\n    {\n      \"title\": \"Hígítás és tömegszázalék\",\n      \"bullets\": [\"Hígítás: víz adás\", \"Tömeg nő, tömegszázalék csökken\"],\n      \"notes\": \"Hívjuk fel a figyelmet a hígítás hatására.\",\n      \"layout\": \"title | section | content | image_left | image_right | quote | closing\",\n      \"image_query\": \"classroom students observing changes\"\n    },\n    {\n      \"title\": \"Gyakorlás\",\n      \"bullets\": [\"20 g só 80 g vízben\", \"Hány g só van 100 g oldathoz?\", \"Hány g só van 200 g oldathoz?\"],\n      \"notes\": \"Gyakorló feladatokra épüljön a diákok jegyzete.\",\n      \"layout\": \"title | section | content | image_left | image_right | quote | closing\",\n      \"image_query\": \"classroom students doing experiments\"\n    }\n  ]\n}",
+  "deck": {
+    "title": "Oldatok és tömegszázalék-számítás",
+    "subtitle": "8. évfolyam, kémia",
+    "author": "",
+    "audience": "8. évfolyam, kémia",
+    "lesson_minutes": 45,
+    "purpose": "gyakorlas",
+    "slides": [
+      {
+        "title": "Oldatok alapjai",
+        "bullets": [
+          "Oldat: oldószer + oldott anyag",
+          "Oldószer: víz, szénhidrát, szén",
+          "Oldott anyag: só, szénhidrát, zöldségek"
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "Ismerkedés az oldatok konstituenciájával, példák kihasználása.",
+        "layout": "title",
+        "minutes": 0,
+        "image_query": "classroom students learning",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "Tömegszázalék képlete",
+        "bullets": [
+          "Tömegszázalék = (oldott anyag tömege / oldat tömege) × 100",
+          "Példa: só, víz"
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "Képlet és példával megmutatjuk a számítást.",
+        "layout": "content",
+        "minutes": 0,
+        "image_query": "classroom students solving math problems",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "Számítás példa",
+        "bullets": [
+          "20 g só 80 g vízben",
+          "Tömegszázalék = (20 / 100) × 100 = 20%"
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "Számításokat ismertetünk, amelyek segítenek a megértéshez.",
+        "layout": "content",
+        "minutes": 0,
+        "image_query": "classroom students working on chemistry problems",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "Hígítás és tömegszázalék",
+        "bullets": [
+          "Hígítás: víz adás",
+          "Tömeg nő, tömegszázalék csökken"
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "Hívjuk fel a figyelmet a hígítás hatására.",
+        "layout": "content",
+        "minutes": 0,
+        "image_query": "classroom students observing changes",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "Gyakorlás",
+        "bullets": [
+          "20 g só 80 g vízben",
+          "Hány g só van 100 g oldathoz?",
+          "Hány g só van 200 g oldathoz?"
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "Gyakorló feladatokra épüljön a diákok jegyzete.",
+        "layout": "content",
+        "minutes": 0,
+        "image_query": "classroom students doing experiments",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      }
+    ]
+  }
+}

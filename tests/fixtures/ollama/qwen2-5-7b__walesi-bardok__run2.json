@@ -1,0 +1,170 @@
+{
+  "case": "walesi-bardok",
+  "model": "qwen2.5:7b",
+  "run": 2,
+  "model_digest": "845dbda0ea48",
+  "recorded_at": "2026-12-14T08:46:30+00:00",
+  "request": {
+    "topic": "Arany János: A walesi bárdok elemzése",
+    "outline": "Keletkezés: 1857, a Bach-korszak bírálata.\nA keret: V. Edward walesi körútja.\nA három kérdés és az öt bárd válasza.\nA hangsúlyos refrén („Van-e most is Magyarországon bárd?”).\nA zárlat: a bárdok halála és a király félelme.\nAz allegória: Wales helyett Magyarország.",
+    "slide_count": 5,
+    "language": "hu",
+    "audience": "10. évfolyam, magyar irodalom",
+    "lesson_minutes": 45,
+    "purpose": "ismetles"
+  },
+  "prompt_sha256": "d2c3cf60f163b1eea2bababd1108e56a3e4f3233530b8b9657dc087c6bb03327",
+  "attempts": 2,
+  "duration_s": 254.7,
+  "ok": true,
+  "error": "",
+  "metrics": {
+    "slides": 5,
+    "requested": 5,
+    "layout_histogram": {
+      "title": 1,
+      "content": 4
+    },
+    "max_bullets": 3,
+    "avg_bullets": 2.4,
+    "max_bullet_words": 5,
+    "avg_bullet_words": 2.8,
+    "max_slide_chars": 98,
+    "notes_ratio": 1.0,
+    "image_query_ratio": 1.0,
+    "empty_titles": 0
+  },
+  "raw": "{\n  \"title\": \"Arany János: A walesi bárdok elemzése\",\n  \"subtitle\": \"1857-es műve a Bach-korszak bírálata\",\n  \"slides\": [\n    {\n      \"title\": \"Keletkezés\",\n      \"bullets\": [\"1857-es mű\", \"Bach-korszak bírálata\", \"V. Edward walesi körútja\"],\n      \"notes\": \"1857-ben Arany János írta a művet, amely a Bach-korszak bírálata szemben áll.\",\n      \"layout\": \"title | section | content | image_left | image_right | quote | closing\",\n      \"image_query\": \"1857 book writing\"\n    },\n    {\n      \"title\": \"A három kérdés és bárdszólításai\",\n      \"bullets\": [\"Kérdés 1: Bárdszólítás\", \"Kérdés 2: Bárdszólítás\", \"Kérdés 3: Bárdszólítás\"],\n      \"notes\": \"A bárdszólítások a műben a három kérdésre adott válaszokat tartalmaznak.\",\n      \"layout\": \"title | section | content | image_left | image_right | quote | closing\",\n      \"image_query\": \"three questions and answers\"\n    },\n    {\n      \"title\": \"A hangsúlyos refrén\",\n      \"bullets\": [\"Van-e most is Magyarországon bárd?\", \"Refrén jelentősége\"],\n      \"notes\": \"A refrén a műben ismétlődik, és a bárdszólításokat összefoglalja.\",\n      \"layout\": \"title | section | content | image_left | image_right | quote | closing\",\n      \"image_query\": \"repeated refrain\"\n    },\n    {\n      \"title\": \"A zárlat és a bárdszólítás\",\n      \"bullets\": [\"Bárdszólítás: Zárlat\", \"Bárdszólítás: Király félelme\"],\n      \"notes\": \"A bárdszólítások a zárlatot és a király félemét leírják.\",\n      \"layout\": \"title | section | content | image_left | image_right | quote | closing\",\n      \"image_query\": \"locked door fear\"\n    },\n    {\n      \"title\": \"Allegória: Wales helyett Magyarország\",\n      \"bullets\": [\"Wales = Magyarország\", \"Allegóriai jelentősége\"],\n      \"notes\": \"A Walesi bárdszólítások Magyarország számítottját jelentenek.\",\n      \"layout\": \"title | section | content | image_left | image_right | quote | closing\",\n      \"image_query\": \"wales vs. magyarorszag allegory\"\n    }\n  ]\n}",
+  "deck": {
+    "title": "Arany János: A walesi bárdok elemzése",
+    "subtitle": "1857-es műve a Bach-korszak bírálata",
+    "author": "",
+    "audience": "10. évfolyam, magyar irodalom",
+    "lesson_minutes": 45,
+    "purpose": "ismetles",
+    "slides": [
+      {
+        "title": "Keletkezés",
+        "bullets": [
+          "1857-es mű",
+          "Bach-korszak bírálata",
+          "V. Edward walesi körútja"
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "1857-ben Arany János írta a művet, amely a Bach-korszak bírálata szemben áll.",
+        "layout": "title",
+        "minutes": 0,
+        "image_query": "1857 book writing",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "A három kérdés és bárdszólításai",
+        "bullets": [
+          "Kérdés 1: Bárdszólítás",
+          "Kérdés 2: Bárdszólítás",
+          "Kérdés 3: Bárdszólítás"
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "A bárdszólítások a műben a három kérdésre adott válaszokat tartalmaznak.",
+        "layout": "content",
+        "minutes": 0,
+        "image_query": "three questions and answers",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "A hangsúlyos refrén",
+        "bullets": [
+          "Van-e most is Magyarországon bárd?",
+          "Refrén jelentősége"
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "A refrén a műben ismétlődik, és a bárdszólításokat összefoglalja.",
+        "layout": "content",
+        "minutes": 0,
+        "image_query": "repeated refrain",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "A zárlat és a bárdszólítás",
+        "bullets": [
+          "Bárdszólítás: Zárlat",
+          "Bárdszólítás: Király félelme"
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "A bárdszólítások a zárlatot és a király félemét leírják.",
+        "layout": "content",
+        "minutes": 0,
+        "image_query": "locked door fear",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "Allegória: Wales helyett Magyarország",
+        "bullets": [
+          "Wales = Magyarország",
+          "Allegóriai jelentősége"
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "A Walesi bárdszólítások Magyarország számítottját jelentenek.",
+        "layout": "content",
+        "minutes": 0,
+        "image_query": "wales vs. magyarorszag allegory",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      }
+    ]
+  }
+}

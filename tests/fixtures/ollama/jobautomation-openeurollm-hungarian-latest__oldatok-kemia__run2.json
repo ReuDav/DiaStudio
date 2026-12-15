@@ -1,0 +1,166 @@
+{
+  "case": "oldatok-kemia",
+  "model": "jobautomation/OpenEuroLLM-Hungarian:latest",
+  "run": 2,
+  "model_digest": "590af52ab4cd",
+  "recorded_at": "2026-12-12T19:38:17+00:00",
+  "request": {
+    "topic": "Oldatok és tömegszázalék-számítás",
+    "outline": "Oldat, oldószer, oldott anyag fogalma.\nA tömegszázalék képlete és jelentése.\nSzámított példa: 20 g só 80 g vízben.\nHígítás: vizet adunk az oldathoz, a tömeg nő, a tömegszázalék csökken.\nGyakorló feladatok ellenőrzéssel.",
+    "slide_count": 5,
+    "language": "hu",
+    "audience": "8. évfolyam, kémia",
+    "lesson_minutes": 45,
+    "purpose": "gyakorlas"
+  },
+  "prompt_sha256": "9562ea7b0f3b15d77f62b27a6873a464cd33e5369d4994a7244ee8c3258fd8a7",
+  "attempts": 1,
+  "duration_s": 196.5,
+  "ok": true,
+  "error": "",
+  "metrics": {
+    "slides": 5,
+    "requested": 5,
+    "layout_histogram": {
+      "title": 1,
+      "section": 1,
+      "content": 1,
+      "image_right": 1,
+      "closing": 1
+    },
+    "max_bullets": 1,
+    "avg_bullets": 1.0,
+    "max_bullet_words": 9,
+    "avg_bullet_words": 5.2,
+    "max_slide_chars": 74,
+    "notes_ratio": 1.0,
+    "image_query_ratio": 1.0,
+    "empty_titles": 0
+  },
+  "raw": "{\n  \"title\": \"Oldatok és Tömegszázalék\",\n  \"subtitle\": \"Számítások a gyakorlással!\",\n  \"slides\": [\n    {\n      \"title\": \"Mi az oldat?\",\n      \"bullets\": [\"Oldat: homogén keverék.\"],\n      \"notes\": \"Magyarázd el, hogy egyenletes a keverés. Kérdezd meg a diákokat, milyen oldatokat ismernnek.\",\n      \"layout\": \"content\",\n      \"image_query\": \"chemistry beaker mixing\"\n    },\n    {\n      \"title\": \"Oldószer és Oldott anyag\",\n      \"bullets\": [\"Oldószer: több van belőle.\"],\n      \"notes\": \"Mutasd meg a diákoknak, hogy az oldatban melyik anyag mennyisége nagyobb.\",\n      \"layout\": \"section\",\n      \"image_query\": \"salt water solution\"\n    },\n    {\n      \"title\": \"Tömegszázalék számítása\",\n      \"bullets\": [\"Képlet: (oldott anyag tömege / oldat tömege) * 100%\"],\n      \"notes\": \"Magyarázd el a képlet jelentését. Használj egyszerű példát, pl.: cukor és víz.\",\n      \"layout\": \"content\",\n      \"image_query\": \"chemistry calculation formula\"\n    },\n    {\n      \"title\": \"Példa és Hígítás\",\n      \"bullets\": [\"20g só + 80g víz = 100g oldat\"],\n      \"notes\": \"Számold végig a példát a diákokkal. Utána mutasd be a hígítást.\",\n      \"layout\": \"image_right\",\n      \"image_query\": \"dilution process chemistry\"\n    },\n    {\n      \"title\": \"Gyakorlás és Ellenőrzés\",\n      \"bullets\": [\"Feladatok megoldása.\"],\n      \"notes\": \"Adj fel néhány egyszerű számolási feladatot. Vizsgáld meg a diákok tudását.\",\n      \"layout\": \"closing\",\n      \"image_query\": \"students solving problems\"\n    }\n  ]\n}",
+  "deck": {
+    "title": "Oldatok és Tömegszázalék",
+    "subtitle": "Számítások a gyakorlással!",
+    "author": "",
+    "audience": "8. évfolyam, kémia",
+    "lesson_minutes": 45,
+    "purpose": "gyakorlas",
+    "slides": [
+      {
+        "title": "Mi az oldat?",
+        "bullets": [
+          "Oldat: homogén keverék."
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "Magyarázd el, hogy egyenletes a keverés. Kérdezd meg a diákokat, milyen oldatokat ismernnek.",
+        "layout": "title",
+        "minutes": 0,
+        "image_query": "chemistry beaker mixing",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "Oldószer és Oldott anyag",
+        "bullets": [
+          "Oldószer: több van belőle."
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "Mutasd meg a diákoknak, hogy az oldatban melyik anyag mennyisége nagyobb.",
+        "layout": "section",
+        "minutes": 0,
+        "image_query": "salt water solution",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "Tömegszázalék számítása",
+        "bullets": [
+          "Képlet: (oldott anyag tömege / oldat tömege) * 100%"
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "Magyarázd el a képlet jelentését. Használj egyszerű példát, pl.: cukor és víz.",
+        "layout": "content",
+        "minutes": 0,
+        "image_query": "chemistry calculation formula",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "Példa és Hígítás",
+        "bullets": [
+          "20g só + 80g víz = 100g oldat"
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "Számold végig a példát a diákokkal. Utána mutasd be a hígítást.",
+        "layout": "image_right",
+        "minutes": 0,
+        "image_query": "dilution process chemistry",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "Gyakorlás és Ellenőrzés",
+        "bullets": [
+          "Feladatok megoldása."
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "Adj fel néhány egyszerű számolási feladatot. Vizsgáld meg a diákok tudását.",
+        "layout": "closing",
+        "minutes": 0,
+        "image_query": "students solving problems",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      }
+    ]
+  }
+}

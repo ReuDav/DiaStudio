@@ -1,0 +1,171 @@
+{
+  "case": "walesi-bardok",
+  "model": "llama3.1:8b",
+  "run": 3,
+  "model_digest": "46e0c10c039e",
+  "recorded_at": "2026-12-14T09:37:25+00:00",
+  "request": {
+    "topic": "Arany János: A walesi bárdok elemzése",
+    "outline": "Keletkezés: 1857, a Bach-korszak bírálata.\nA keret: V. Edward walesi körútja.\nA három kérdés és az öt bárd válasza.\nA hangsúlyos refrén („Van-e most is Magyarországon bárd?”).\nA zárlat: a bárdok halála és a király félelme.\nAz allegória: Wales helyett Magyarország.",
+    "slide_count": 5,
+    "language": "hu",
+    "audience": "10. évfolyam, magyar irodalom",
+    "lesson_minutes": 45,
+    "purpose": "ismetles"
+  },
+  "prompt_sha256": "d2c3cf60f163b1eea2bababd1108e56a3e4f3233530b8b9657dc087c6bb03327",
+  "attempts": 2,
+  "duration_s": 253.1,
+  "ok": true,
+  "error": "",
+  "metrics": {
+    "slides": 5,
+    "requested": 5,
+    "layout_histogram": {
+      "title": 1,
+      "content": 3,
+      "closing": 1
+    },
+    "max_bullets": 3,
+    "avg_bullets": 2.4,
+    "max_bullet_words": 7,
+    "avg_bullet_words": 3.8,
+    "max_slide_chars": 89,
+    "notes_ratio": 1.0,
+    "image_query_ratio": 1.0,
+    "empty_titles": 0
+  },
+  "raw": "{\n  \"title\": \"Arany János: A walesi bárdok elemzése\",\n  \"subtitle\": \"A bárdok és a király\",\n  \"slides\": [\n    {\n      \"title\": \"A mű keletkezése\",\n      \"bullets\": [\"1857-ben íródott\", \"Bach-korszak bírálata\", \"V. Edward walesi körútja\"],\n      \"notes\": \"A mű a Bach-korszak bírálata, amikor a magyar irodalom a romantikus irányzat felé fordult.\",\n      \"layout\": \"title | section | content\",\n      \"image_query\": \"historical context\"\n    },\n    {\n      \"title\": \"A három kérdés és az öt bárd válasza\",\n      \"bullets\": [\"Mi a bárd?\", \"Mi a bárdok szerepe?\", \"Mi a bárdok jellemzője?\"],\n      \"notes\": \"A bárdok a magyar irodalom hagyományos alakjai, akik a nép hangját adják meg.\",\n      \"layout\": \"title | section | content\",\n      \"image_query\": \"literary characters\"\n    },\n    {\n      \"title\": \"A hangsúlyos refrén\",\n      \"bullets\": [\"Van-e most is Magyarországon bárd?\", \"A bárdok halála és a király félelme\"],\n      \"notes\": \"A refrén a bárdok halálát és a király félelmét hangsúlyozza.\",\n      \"layout\": \"title | section | content\",\n      \"image_query\": \"poetic refrain\"\n    },\n    {\n      \"title\": \"Az allegória\",\n      \"bullets\": [\"Wales helyett Magyarország\", \"A bárdok szerepe a magyar társadalomban\"],\n      \"notes\": \"Az allegória a bárdok szerepét a magyar társadalomban mutatja be.\",\n      \"layout\": \"title | section | content\",\n      \"image_query\": \"allegorical representation\"\n    },\n    {\n      \"title\": \"Zárlat\",\n      \"bullets\": [\"A bárdok halála\", \"A király félelme\"],\n      \"notes\": \"A mű a bárdok halálát és a király félelmét zárja le.\",\n      \"layout\": \"closing\",\n      \"image_query\": \"literary closure\"\n    }\n  ]\n}",
+  "deck": {
+    "title": "Arany János: A walesi bárdok elemzése",
+    "subtitle": "A bárdok és a király",
+    "author": "",
+    "audience": "10. évfolyam, magyar irodalom",
+    "lesson_minutes": 45,
+    "purpose": "ismetles",
+    "slides": [
+      {
+        "title": "A mű keletkezése",
+        "bullets": [
+          "1857-ben íródott",
+          "Bach-korszak bírálata",
+          "V. Edward walesi körútja"
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "A mű a Bach-korszak bírálata, amikor a magyar irodalom a romantikus irányzat felé fordult.",
+        "layout": "title",
+        "minutes": 0,
+        "image_query": "historical context",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "A három kérdés és az öt bárd válasza",
+        "bullets": [
+          "Mi a bárd?",
+          "Mi a bárdok szerepe?",
+          "Mi a bárdok jellemzője?"
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "A bárdok a magyar irodalom hagyományos alakjai, akik a nép hangját adják meg.",
+        "layout": "content",
+        "minutes": 0,
+        "image_query": "literary characters",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "A hangsúlyos refrén",
+        "bullets": [
+          "Van-e most is Magyarországon bárd?",
+          "A bárdok halála és a király félelme"
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "A refrén a bárdok halálát és a király félelmét hangsúlyozza.",
+        "layout": "content",
+        "minutes": 0,
+        "image_query": "poetic refrain",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "Az allegória",
+        "bullets": [
+          "Wales helyett Magyarország",
+          "A bárdok szerepe a magyar társadalomban"
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "Az allegória a bárdok szerepét a magyar társadalomban mutatja be.",
+        "layout": "content",
+        "minutes": 0,
+        "image_query": "allegorical representation",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "Zárlat",
+        "bullets": [
+          "A bárdok halála",
+          "A király félelme"
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "A mű a bárdok halálát és a király félelmét zárja le.",
+        "layout": "closing",
+        "minutes": 0,
+        "image_query": "literary closure",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      }
+    ]
+  }
+}

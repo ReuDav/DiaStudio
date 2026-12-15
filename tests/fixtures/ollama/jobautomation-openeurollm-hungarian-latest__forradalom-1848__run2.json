@@ -1,0 +1,190 @@
+{
+  "case": "forradalom-1848",
+  "model": "jobautomation/OpenEuroLLM-Hungarian:latest",
+  "run": 2,
+  "model_digest": "590af52ab4cd",
+  "recorded_at": "2026-12-12T19:16:14+00:00",
+  "request": {
+    "topic": "Az 1848–49-es forradalom okai és céljai",
+    "outline": "A reformkor eredményei és a bécsi kormány ellenállása.\nAz 1848. márciusi események Pest-Budán.\nAz áprilisi törvények és a felelős kormány.\nA horvát és szerb felkelések, a polgárháború kialakulása.\nAz osztrák ellentámadás és a függetlenségi háború.\nOkok, célok, következmények összehasonlítása.",
+    "slide_count": 6,
+    "language": "hu",
+    "audience": "7. évfolyam, történelem",
+    "lesson_minutes": 45,
+    "purpose": "ismetles"
+  },
+  "prompt_sha256": "122f6cde7720934b4fed67fecdb60772c4499b8dcdf7e105476f24dd00b4f80b",
+  "attempts": 1,
+  "duration_s": 217.5,
+  "ok": true,
+  "error": "",
+  "metrics": {
+    "slides": 6,
+    "requested": 6,
+    "layout_histogram": {
+      "title": 1,
+      "image_left": 1,
+      "section": 1,
+      "image_right": 1,
+      "content": 1,
+      "closing": 1
+    },
+    "max_bullets": 1,
+    "avg_bullets": 1.0,
+    "max_bullet_words": 6,
+    "avg_bullet_words": 5.2,
+    "max_slide_chars": 86,
+    "notes_ratio": 1.0,
+    "image_query_ratio": 1.0,
+    "empty_titles": 0
+  },
+  "raw": "{\n  \"title\": \"Az 1848–49-es Forradalom: Okok és Célok\",\n  \"subtitle\": \"Egy rövid összefoglaló a 7. évfolyam számára\",\n  \"slides\": [\n    {\n      \"title\": \"Reformkor és Ellenállás\",\n      \"bullets\": [\"Reformkori elvárások: nagyobb szabadság, egyenlőség.\"],\n      \"notes\": \"Röviden mutassuk be a reformkort, hangsúlyozzuk a változási igényt.\",\n      \"layout\": \"content\",\n      \"image_query\": \"historical reforms hungary\"\n    },\n    {\n      \"title\": \"Március Forradalma – Pest-Buda\",\n      \"bullets\": [\"1848. március 15.: tüntetések, barikádok.\"],\n      \"notes\": \"Magyarázzuk el a márciusi események fontosságát, a nép felkelését.\",\n      \"layout\": \"image_left\",\n      \"image_query\": \"hungarian revolution 1848\"\n    },\n    {\n      \"title\": \"Áprilisi Törvények és Kormány\",\n      \"bullets\": [\"Áprilisi törvények: felelős kormány, kompromisszum.\"],\n      \"notes\": \"Beszéljünk az áprilisi törvényekről, a felelős kormányról mint fontos lépésről.\",\n      \"layout\": \"section\",\n      \"image_query\": \"april laws hungary\"\n    },\n    {\n      \"title\": \"Felkelések és Polgárháború\",\n      \"bullets\": [\"Horvát, szerb felkelések: autonómia, függetlenség.\"],\n      \"notes\": \"Magyarázzuk el a nemzetiségek fellépését és a polgárháború kialakulását.\",\n      \"layout\": \"image_right\",\n      \"image_query\": \"hungarian civil war 1849\"\n    },\n    {\n      \"title\": \"Osztrák Ellentámadás és Háború\",\n      \"bullets\": [\"Osztrák támadás: a függetlenségi háború kezdete.\"],\n      \"notes\": \"Beszéljünk az osztrák intervencióról, a függetlenségi háború kezdetéről.\",\n      \"layout\": \"content\",\n      \"image_query\": \"austrian army hungary\"\n    },\n    {\n      \"title\": \"Összegzés: Okok, Célok, Következmények\",\n      \"bullets\": [\"Okok: reformkori elvárások, nemzetiségi igények.\"],\n      \"notes\": \"Foglaljuk össze a legfontosabb pontokat, és beszéljünk a forradalom következményeiről.\",\n      \"layout\": \"closing\",\n      \"image_query\": \"hungary 1849 map\"\n    }\n  ]\n}",
+  "deck": {
+    "title": "Az 1848–49-es Forradalom: Okok és Célok",
+    "subtitle": "Egy rövid összefoglaló a 7. évfolyam számára",
+    "author": "",
+    "audience": "7. évfolyam, történelem",
+    "lesson_minutes": 45,
+    "purpose": "ismetles",
+    "slides": [
+      {
+        "title": "Reformkor és Ellenállás",
+        "bullets": [
+          "Reformkori elvárások: nagyobb szabadság, egyenlőség."
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "Röviden mutassuk be a reformkort, hangsúlyozzuk a változási igényt.",
+        "layout": "title",
+        "minutes": 0,
+        "image_query": "historical reforms hungary",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "Március Forradalma – Pest-Buda",
+        "bullets": [
+          "1848. március 15.: tüntetések, barikádok."
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "Magyarázzuk el a márciusi események fontosságát, a nép felkelését.",
+        "layout": "image_left",
+        "minutes": 0,
+        "image_query": "hungarian revolution 1848",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "Áprilisi Törvények és Kormány",
+        "bullets": [
+          "Áprilisi törvények: felelős kormány, kompromisszum."
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "Beszéljünk az áprilisi törvényekről, a felelős kormányról mint fontos lépésről.",
+        "layout": "section",
+        "minutes": 0,
+        "image_query": "april laws hungary",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "Felkelések és Polgárháború",
+        "bullets": [
+          "Horvát, szerb felkelések: autonómia, függetlenség."
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "Magyarázzuk el a nemzetiségek fellépését és a polgárháború kialakulását.",
+        "layout": "image_right",
+        "minutes": 0,
+        "image_query": "hungarian civil war 1849",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "Osztrák Ellentámadás és Háború",
+        "bullets": [
+          "Osztrák támadás: a függetlenségi háború kezdete."
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "Beszéljünk az osztrák intervencióról, a függetlenségi háború kezdetéről.",
+        "layout": "content",
+        "minutes": 0,
+        "image_query": "austrian army hungary",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      },
+      {
+        "title": "Összegzés: Okok, Célok, Következmények",
+        "bullets": [
+          "Okok: reformkori elvárások, nemzetiségi igények."
+        ],
+        "questions": [],
+        "answers": [],
+        "in_quiz": [],
+        "notes": "Foglaljuk össze a legfontosabb pontokat, és beszéljünk a forradalom következményeiről.",
+        "layout": "closing",
+        "minutes": 0,
+        "image_query": "hungary 1849 map",
+        "image_path": "",
+        "image_fit": "cover",
+        "accent": "",
+        "background": "",
+        "image_credit": "",
+        "image_url": "",
+        "image_source": "",
+        "image_author": "",
+        "image_author_url": "",
+        "image_page_url": ""
+      }
+    ]
+  }
+}

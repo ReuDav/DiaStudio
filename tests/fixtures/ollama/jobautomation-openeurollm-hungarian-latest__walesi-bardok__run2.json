@@ -1,0 +1,24 @@
+{
+  "case": "walesi-bardok",
+  "model": "jobautomation/OpenEuroLLM-Hungarian:latest",
+  "run": 2,
+  "model_digest": "590af52ab4cd",
+  "recorded_at": "2026-12-12T19:35:00+00:00",
+  "request": {
+    "topic": "Arany János: A walesi bárdok elemzése",
+    "outline": "Keletkezés: 1857, a Bach-korszak bírálata.\nA keret: V. Edward walesi körútja.\nA három kérdés és az öt bárd válasza.\nA hangsúlyos refrén („Van-e most is Magyarországon bárd?”).\nA zárlat: a bárdok halála és a király félelme.\nAz allegória: Wales helyett Magyarország.",
+    "slide_count": 5,
+    "language": "hu",
+    "audience": "10. évfolyam, magyar irodalom",
+    "lesson_minutes": 45,
+    "purpose": "ismetles"
+  },
+  "prompt_sha256": "d2c3cf60f163b1eea2bababd1108e56a3e4f3233530b8b9657dc087c6bb03327",
+  "attempts": 2,
+  "duration_s": 611.8,
+  "ok": false,
+  "error": "OllamaError: Az LLM válasza nem dolgozható fel diává. Részlet: A válasz nem alakítható JSON-ná: Expecting ',' delimiter: line 22 column 19 (char 809). Próbáld újra, vagy adj egyszerűbb vázlatot.",
+  "metrics": null,
+  "raw": "{\n  \"title\": \"Arany János: A walesi bárdok\",\n  \"subtitle\": \"Elemzés a 10. évfolyam számára\",\n  \"slides\": [\n    {\n      \"title\": \"A költemény keletkezése és kerete\",\n      \"bullets\": [\n        \"1857: Bach-korszak bírálata.\",\n        \"V. Edward walesi király látogatása.\",\n        \"Történelmi vonatkozás: a középkor Walese.\",\n        \"A költő célja: a nemzeti identitás keresése.\"\n      ],\n      \"notes\": \"Röviden mutassuk be a keletkezés körülményeit és a keret adta hátteret. Emeljük ki, hogy a látogatás alkalmat adott Aranynak a múltidézésre.\",\n      \"layout\": \"section\",\n      \"image_query\": \"medieval welsh landscape\"\n    },\n    {\n      \"title\": \"A kérdés és a válaszok\",\n      \"bullets\": [\n        \"Három kérdés: a király kíváncsisága.\",\n        \"Öt bárd válasza: a múlt visszhangja.\",\n        \"Refrén: „Van-e most is Magyarországon bárd?”\",\n        \"A refrén jelentése: a nemzeti identitás hiánya.\"\n      ],\n      \"notes\": \"Fókuszáljunk a kérdésekre és a válaszokra. A refrén kiemelkedő szerepét hangsúlyozzuk, mint a költemény lényegét.\",\n      \"layout\": \"content\",\n      \"image_query\": \"old bard playing harp\"\n    },\n    {\n      \"title\": \"A zárlat és az allegória\",\n      \"bullets\": [\n        \"A bárdok halála: a hagyomány vége?\",\n        \"A király félelme: a múlt szellemei.\",\n        \"Wales = Magyarország (allegória).\",\n        \"A költő üzenete: a nemzeti öntudat fontossága.\"\n      ],\n      \"notes\": \"Magyarázzuk el a zárlat jelentését, és mutassuk be az allegóriát. Hozzunk példákat arra, hogyan tükröződik Wales helyett Magyarország.\",\n      \"layout\": \"image_right\",\n      \"image_query\": \"king and bard painting\"\n    },\n    {\n      \"title\": \"Szereplők és szimbólumok\",\n      \"bullets\": [\n        \"V. Edward: a hatalom, a modern kor.\",\n        \"A walesi bárdok: a múlt, a hagyomány.\",\n        \"A kérdések: a kihívás, az elszámoltatás.\",\n        \"A refrén: a remény, a vágy.\"\n      ],\n      \"notes\": \"Ismertessük a főbb szereplőket és szimbólumokat. Beszéljük meg, mit jelképeznek ezek a költeményben.\",\n      \"layout\": \"quote\",\n      \"image_query\": \"symbolism art painting\"\n    },\n    {\n      \"title\": \"Összegzés\",\n      \"bullets\": [\n        \"A költemény: a nemzeti identitás keresése.\",\n        \"Arany János: a magyar történelem tolmácsolója.\",\n        \"A walesi bárdok: egy időtlen üzenet.\",\n        \"Gondolatébresztő: Miért fontos a múlt megőrzése?\"\n      ],\n      \"notes\": \"Zárjuk le az órát egy rövid összefoglalással. Ösztönözzük a diákokat a gondolkodásra a költemény üzenetéről.\",\n      \"layout\": \"closing\",\n      \"image_query\": \"students discussing literature\"\n    }\n  ]\n}",
+  "deck": null
+}
