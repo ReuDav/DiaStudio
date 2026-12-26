@@ -210,6 +210,14 @@ figure img {{ width: 100%; height: 100%; object-fit: cover; display: block; }}
 }}
 .layout-quote .source {{ margin-top: 20px; font-size: clamp(12px, 1.1vw, 14px); color: var(--muted); }}
 .layout-closing {{ text-align: left; }}
+h1 + .bullets, .lede + .bullets {{ margin-top: clamp(16px, 2vw, 26px); }}
+.layout-title .bullets, .layout-section .bullets, .layout-closing .bullets {{
+  max-width: 60ch;
+  gap: clamp(6px, .9vw, 11px);
+}}
+.layout-title .bullets li, .layout-section .bullets li, .layout-closing .bullets li {{
+  font-size: clamp(13px, 1.3vw, 17px);
+}}
 .notes {{ display: none; }}
 .nav {{
   position: fixed;
@@ -356,6 +364,7 @@ def _render_body(deck: Deck, slide: Slide, index: int, total: int) -> str:
             f"{f'<p class=\"eyebrow\">{eyebrow}</p>' if eyebrow else ''}"
             f"<h1>{title}</h1>"
             f"{f'<p class=\"lede\">{escape(deck.subtitle)}</p>' if deck.subtitle else ''}"
+            f"{f'<ul class=\"bullets\">{bullet_html}</ul>' if bullet_html else ''}"
             f"{f'<p class=\"byline\">{escape(deck.author)}</p>' if deck.author else ''}"
         )
 
@@ -377,10 +386,18 @@ def _render_body(deck: Deck, slide: Slide, index: int, total: int) -> str:
         )
 
     if slide.layout is Layout.CLOSING:
+        # Egy pont alcímként áll, több pont felsorolásként – egyik sem veszhet el.
+        points = (
+            f'<ul class="bullets">{bullet_html}</ul>'
+            if len(bullets) > 1
+            else f'<p class="lede">{escape(bullets[0])}</p>'
+            if bullets
+            else ""
+        )
         return (
             '<div class="rule"></div>'
             f"<h1>{title}</h1>"
-            f"{f'<p class=\"lede\">{escape(bullets[0])}</p>' if bullets else ''}"
+            f"{points}"
             f"{f'<p class=\"byline\">{escape(deck.author)}</p>' if deck.author else ''}"
         )
 

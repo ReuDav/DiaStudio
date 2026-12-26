@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, QThread, Signal
+import time
+
+from PySide6.QtCore import Qt, QThread, QTimer, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -21,7 +23,13 @@ from PySide6.QtWidgets import (
 
 from ..config import Settings
 from ..images import ImageService
-from ..llm import DeckGenerator, GenerationRequest, OllamaClient
+from ..llm import (
+    DeckGenerator,
+    GenerationRequest,
+    IncompleteDeckError,
+    OllamaClient,
+    expected_duration_text,
+)
 from ..models import Deck
 from ..templates.themes import get_theme
 
@@ -35,6 +43,8 @@ PURPOSE_CHOICES: list[tuple[str, str]] = [
 class GenerationWorker(QThread):
     succeeded = Signal(object, str)
     failed = Signal(str)
+    # Hiányos válasz: hibaüzenet és az elkészült diák (vagy None).
+    incomplete = Signal(str, object)
 
     def __init__(self, settings: Settings, request: GenerationRequest, with_images: bool) -> None:
         super().__init__()
@@ -52,6 +62,8 @@ class GenerationWorker(QThread):
                 deck = service.attach_images(deck, get_theme(self.settings.theme))
                 report += " " + service.report.summary + "."
             self.succeeded.emit(deck, report)
+        except IncompleteDeckError as exc:
+            self.incomplete.emit(str(exc), exc.partial)
         except Exception as exc:  # a felületnek minden hibát meg kell jelenítenie
             self.failed.emit(str(exc))
 
@@ -72,6 +84,11 @@ class GenerateDialog(QDialog):
         self.deck: Deck | None = None
         self.report = ""
         self._worker: GenerationWorker | None = None
+        self._partial: Deck | None = None
+        self._started = 0.0
+        self._clock = QTimer(self)
+        self._clock.setInterval(1000)
+        self._clock.timeout.connect(self._update_elapsed)
 
         self.setWindowTitle("Diasor generálása")
         self.setModal(True)
@@ -170,6 +187,13 @@ class GenerateDialog(QDialog):
         row.addWidget(self.images_check, 2, Qt.AlignmentFlag.AlignBottom)
         root.addLayout(row)
 
+        self.duration_hint = QLabel("")
+        self.duration_hint.setObjectName("Muted")
+        self.duration_hint.setWordWrap(True)
+        root.addWidget(self.duration_hint)
+        self.count_spin.valueChanged.connect(self._update_duration_hint)
+        self._update_duration_hint()
+
         self.progress = QProgressBar()
         self.progress.setRange(0, 0)
         self.progress.setVisible(False)
@@ -185,6 +209,11 @@ class GenerateDialog(QDialog):
         self.generate_button = QPushButton("Generálás")
         self.generate_button.setObjectName("Primary")
         self.buttons.addButton(self.generate_button, QDialogButtonBox.ButtonRole.AcceptRole)
+        self.keep_button = QPushButton("")
+        self.keep_button.setObjectName("Ghost")
+        self.keep_button.setVisible(False)
+        self.keep_button.clicked.connect(self._keep_partial)
+        self.buttons.addButton(self.keep_button, QDialogButtonBox.ButtonRole.ActionRole)
         self.buttons.button(QDialogButtonBox.StandardButton.Cancel).setText("Mégse")
         self.buttons.rejected.connect(self.reject)
         self.generate_button.clicked.connect(self._start)
@@ -192,6 +221,18 @@ class GenerateDialog(QDialog):
         root.addWidget(self.buttons)
 
     # ------------------------------------------------------------ állapot
+
+    def _update_duration_hint(self, *_args) -> None:
+        self.duration_hint.setText(
+            expected_duration_text(self.settings.ollama_model, self.count_spin.value())
+        )
+
+    def _update_elapsed(self) -> None:
+        minutes, seconds = divmod(int(time.monotonic() - self._started), 60)
+        self.status.setText(
+            f"Generálás folyamatban… eltelt idő: {minutes}:{seconds:02d}. "
+            "Az alkalmazás dolgozik, nem fagyott le."
+        )
 
     def _input_widgets(self) -> list[QWidget]:
         return [
@@ -218,7 +259,11 @@ class GenerateDialog(QDialog):
             return
 
         self.status.setStyleSheet("")
-        self.status.setText("Generálás folyamatban… ez a modelltől és a képektől függően eltarthat pár percig.")
+        self._partial = None
+        self.keep_button.setVisible(False)
+        self._started = time.monotonic()
+        self._update_elapsed()
+        self._clock.start()
         self.progress.setVisible(True)
         self.generate_button.setEnabled(False)
         self._set_inputs_enabled(False)
@@ -235,15 +280,44 @@ class GenerateDialog(QDialog):
         self._worker = GenerationWorker(self.settings, request, self.images_check.isChecked())
         self._worker.succeeded.connect(self._on_success)
         self._worker.failed.connect(self._on_failure)
+        self._worker.incomplete.connect(self._on_incomplete)
         self._worker.finished.connect(self._worker.deleteLater)
+        self._worker.finished.connect(self._on_worker_finished)
         self._worker.start()
 
     def _on_success(self, deck: Deck, report: str) -> None:
+        self._clock.stop()
+        if self._worker is not None:
+            self._worker.wait(2000)
         self.deck = deck
         self.report = report
         self.accept()
 
+    def _on_worker_finished(self) -> None:
+        # A törölt szálra hivatkozva a „Mégse” hibára futna egy sikertelen kör után.
+        self._worker = None
+
+    def _on_incomplete(self, message: str, partial: Deck | None) -> None:
+        """Hiányos válasz: újrapróbálható, a kész diák pedig megtarthatók."""
+        self._on_failure(message)
+        self._partial = partial
+        if partial is not None:
+            self.keep_button.setText(f"Az elkészült {len(partial.slides)} dia megtartása")
+            self.keep_button.setVisible(True)
+
+    def _keep_partial(self) -> None:
+        if self._partial is None:
+            return
+        self.deck = self._partial
+        self.report = (
+            f"Hiányos diasor: {len(self._partial.slides)} dia készült el, "
+            "a többit kézzel vagy új generálással pótolhatod."
+        )
+        self.accept()
+
     def _on_failure(self, message: str) -> None:
+        self._clock.stop()
+        self.generate_button.setText("Újrapróbálás")
         self.progress.setVisible(False)
         self.status.setStyleSheet("color: #B42318;")
         self.status.setText(message)

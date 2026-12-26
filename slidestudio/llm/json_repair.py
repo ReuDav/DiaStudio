@@ -46,7 +46,7 @@ def strip_code_fences(text: str) -> str:
     """Markdown code block és a körülötte lévő szöveg eltávolítása."""
     if not isinstance(text, str):
         raise JSONRepairError("A válasz nem szöveg.")
-    cleaned = text.translate(_SMART_QUOTES).strip()
+    cleaned = text.replace("\ufeff", "").strip()
     fenced = _FENCE_RE.search(cleaned)
     if fenced and fenced.group(1).strip():
         cleaned = fenced.group(1)
@@ -200,7 +200,40 @@ def _basic_repairs(text: str) -> str:
     return text
 
 
+def is_truncated(text: str) -> bool:
+    """Igaz, ha a válaszban a legkülső JSON érték nincs lezárva (félbeszakadt)."""
+    if not isinstance(text, str):
+        return False
+    # Az idézőjel-cserés olvasat is számít: a „ ” a szövegben is állhat.
+    for candidate in (text, text.translate(_SMART_QUOTES)):
+        cleaned = strip_code_fences(candidate)
+        start = _first_json_start(cleaned)
+        if start < 0:
+            return False
+        if _scan_balanced(cleaned[start:])[1]:
+            return False
+    return True
+
+
 def _variants(text: str) -> Iterator[str]:
+    """Javítási próbálkozások a legkevésbé beavatkozótól a legerősebbig.
+
+    A tipográfiai idézőjelek cseréje csak azután jöhet, hogy az eredeti szöveg
+    nem olvasható: a magyar „idézet” a JSON-szövegen belül érvényes, `"` jelre
+    cserélve viszont épp ez törné el a jó választ.
+    """
+    originals = [text]
+    translated = text.translate(_SMART_QUOTES)
+    if translated != text:
+        originals.append(translated)
+    for candidate in originals:
+        yield from _repairs(candidate)
+    # Tartalomvesztéssel járó javítás (a csonka vég eldobása) csak legvégül.
+    for candidate in originals:
+        yield from _shortened(candidate)
+
+
+def _repairs(text: str) -> Iterator[str]:
     cleaned = strip_code_fences(text)
     yield cleaned
     try:
@@ -215,6 +248,12 @@ def _variants(text: str) -> Iterator[str]:
     yield _TRAILING_COMMA.sub(r"\1", _close_truncated(repaired))
     yield _to_double_quotes(repaired)
 
+
+def _shortened(text: str) -> Iterator[str]:
+    try:
+        fragment = extract_json_fragment(text)
+    except JSONRepairError:
+        return
     candidate = _close_truncated(_basic_repairs(fragment))
     for _ in range(6):
         yield candidate
@@ -248,6 +287,7 @@ __all__ = [
     "JSONRepairError",
     "strip_code_fences",
     "extract_json_fragment",
+    "is_truncated",
     "loads_lenient",
     "dumps_compact",
 ]

@@ -64,12 +64,12 @@ def test_parse_deck_hiba():
 
 def test_diaszam_pontositasa():
     deck = parse_deck({"title": "T", "slides": [{"title": "Egy"}, {"title": "Kettő"}]})
-    ensure_slide_count(deck, 4, ["Harmadik téma", "Negyedik téma"])
-    assert len(deck.slides) == 4
-    assert deck.slides[2].title == "Harmadik téma"
+    # A hiányt nem pótolja töltelékkel: a kevés dia a hívónál látható hiba.
+    ensure_slide_count(deck, 4)
+    assert [slide.title for slide in deck.slides] == ["Egy", "Kettő"]
 
-    ensure_slide_count(deck, 2)
-    assert len(deck.slides) == 2
+    ensure_slide_count(deck, 1)
+    assert len(deck.slides) == 1
 
 
 def test_prompt_tartalmazza_a_diaszamot():

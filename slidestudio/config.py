@@ -31,6 +31,9 @@ PLACEHOLDERS_DIR = ASSETS_DIR / "placeholders"
 PROJECTS_DIR = PROJECT_ROOT / "projects"
 EXPORT_DIR = PROJECT_ROOT / "exports"
 
+# A rögzített mérésekben ez adta a legtartalmasabb magyar diákat.
+DEFAULT_MODEL = "gemma3:12b"
+
 VALID_IMAGE_FORMATS = ("webp", "jpeg", "png")
 VALID_UI_THEMES = ("studio-light", "studio-dark", "studio-editorial")
 
@@ -67,7 +70,7 @@ class Settings:
     """A felület Beállítások ablaka és a mag-modulok közös konfigurációja."""
 
     ollama_url: str = "http://127.0.0.1:11434"
-    ollama_model: str = "llama3.1"
+    ollama_model: str = DEFAULT_MODEL
     ollama_timeout: int = 180
     pexels_api_key: str = ""
     unsplash_access_key: str = ""
@@ -140,7 +143,7 @@ class Settings:
         """Ésszerű határok közé szorított másolat (a felület is ezt használja)."""
         data = {f.name: getattr(self, f.name) for f in fields(self)}
         data["ollama_url"] = (self.ollama_url or "http://127.0.0.1:11434").rstrip("/")
-        data["ollama_model"] = self.ollama_model.strip() or "llama3.1"
+        data["ollama_model"] = self.ollama_model.strip() or DEFAULT_MODEL
         data["ollama_timeout"] = _clamp(self.ollama_timeout, 10, 900)
         data["image_max_width"] = _clamp(self.image_max_width, 320, 3840)
         data["image_max_height"] = _clamp(self.image_max_height, 180, 2160)

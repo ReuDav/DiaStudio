@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..config import Settings
+from ..config import DEFAULT_MODEL, Settings
 from ..llm.ollama_client import OllamaClient
 from ..templates.themes import theme_choices
 from .uithemes import ui_theme_choices
@@ -121,11 +121,14 @@ class SettingsDialog(QDialog):
         self.url_edit = QLineEdit(self._settings.ollama_url)
         self.url_edit.setPlaceholderText("http://127.0.0.1:11434")
         self.model_edit = QLineEdit(self._settings.ollama_model)
-        self.model_edit.setPlaceholderText("llama3.1")
+        self.model_edit.setPlaceholderText(DEFAULT_MODEL)
         self.timeout_spin = QSpinBox()
         self.timeout_spin.setRange(10, 900)
         self.timeout_spin.setSuffix(" s")
         self.timeout_spin.setValue(self._settings.ollama_timeout)
+        self.timeout_spin.setToolTip(
+            "Legalább ennyit vár a program. Több diánál magától tovább vár."
+        )
 
         self.check_button = QPushButton("Kapcsolat ellenőrzése")
         self.check_button.setObjectName("Ghost")
@@ -141,7 +144,7 @@ class SettingsDialog(QDialog):
 
         form.addRow("Szerver URL", self.url_edit)
         form.addRow("Modell", self.model_edit)
-        form.addRow("Időtúllépés", self.timeout_spin)
+        form.addRow("Legrövidebb várakozás", self.timeout_spin)
         form.addRow("", row)
         return group
 

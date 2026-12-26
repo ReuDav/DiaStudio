@@ -85,23 +85,28 @@ def render_slide_image(
         return find_font(size, bold=False)
 
     if slide.layout is Layout.TITLE:
-        y = 214
+        # Vázlatpontokkal feljebb kezdünk, hogy a felsorolás is kiférjen.
+        y = 110 if slide.bullets else 214
         draw.rectangle([margin_x, y, margin_x + 56, y + 5], fill=accent)
         y += 44
         y = _draw_paragraph(draw, slide.title, title_font(52), margin_x, y, width - 120, ink, 1.12)
         if deck.subtitle:
             y = _draw_paragraph(draw, deck.subtitle, body_font(24), margin_x, y + 24, width - 180, muted, 1.35)
         if deck.author:
-            _draw_paragraph(draw, deck.author, body_font(16), margin_x, y + 26, width - 180, muted, 1.3)
+            y = _draw_paragraph(draw, deck.author, body_font(16), margin_x, y + 26, width - 180, muted, 1.3)
+        _draw_bullets(draw, slide.bullets, body_font(19), margin_x, y + 30, width - 180, ink, accent)
 
     elif slide.layout is Layout.SECTION:
-        y = 250
+        several = len(slide.bullets) > 1
+        y = 120 if several else 250
         _draw_paragraph(draw, f"{index + 1:02d}", title_font(16), margin_x, y, width, accent, 1.2)
         y += 42
         draw.rectangle([margin_x, y, margin_x + 56, y + 5], fill=accent)
         y += 38
-        _draw_paragraph(draw, slide.title, title_font(44), margin_x, y, width - 160, ink, 1.15)
-        if slide.bullets:
+        title_end = _draw_paragraph(draw, slide.title, title_font(44), margin_x, y, width - 160, ink, 1.15)
+        if several:
+            _draw_bullets(draw, slide.bullets, body_font(19), margin_x, title_end + 30, width - 180, ink, accent)
+        elif slide.bullets:
             _draw_paragraph(draw, slide.bullets[0], body_font(19), margin_x, y + 130, width - 220, muted, 1.4)
 
     elif slide.layout is Layout.QUOTE:
@@ -111,11 +116,14 @@ def render_slide_image(
         _draw_paragraph(draw, slide.title, body_font(16), margin_x, 560, width - 140, muted, 1.3)
 
     elif slide.layout is Layout.CLOSING:
-        y = 286
+        several = len(slide.bullets) > 1
+        y = 120 if several else 286
         draw.rectangle([margin_x, y, margin_x + 56, y + 5], fill=accent)
         y += 40
         y = _draw_paragraph(draw, slide.title, title_font(46), margin_x, y, width - 140, ink, 1.15)
-        if slide.bullets:
+        if several:
+            y = _draw_bullets(draw, slide.bullets, body_font(19), margin_x, y + 30, width - 180, ink, accent)
+        elif slide.bullets:
             y = _draw_paragraph(draw, slide.bullets[0], body_font(19), margin_x, y + 22, width - 220, muted, 1.4)
         if deck.author:
             _draw_paragraph(draw, deck.author, body_font(16), margin_x, y + 34, width - 220, muted, 1.3)
@@ -234,13 +242,15 @@ def _draw_bullets(
     max_width: int,
     color: tuple[int, int, int],
     accent: tuple[int, int, int],
-) -> None:
+) -> int:
+    """Felsorolás kirajzolása; visszaadja a következő y-t."""
     ascent, descent = font.getmetrics()
     line_height = int((ascent + descent) * 1.32)
     for bullet in bullets:
         draw.rectangle([x, y + int(line_height * 0.45), x + 12, y + int(line_height * 0.45) + 2], fill=accent)
         y = _draw_paragraph(draw, bullet, font, x + 26, y, max_width - 26, color, 1.32)
         y += int(line_height * 0.45)
+    return y
 
 
 def _wrap(draw: ImageDraw.ImageDraw, text: str, font, max_width: int) -> list[str]:

@@ -23,17 +23,19 @@
     "requested": 6,
     "layout_histogram": {
       "title": 1,
-      "section": 3,
+      "section": 1,
       "image_right": 1,
-      "content": 1
+      "content": 1,
+      "quote": 1,
+      "closing": 1
     },
     "max_bullets": 1,
-    "avg_bullets": 0.67,
+    "avg_bullets": 1.0,
     "max_bullet_words": 4,
-    "avg_bullet_words": 3.2,
+    "avg_bullet_words": 3.3,
     "max_slide_chars": 61,
-    "notes_ratio": 0.67,
-    "image_query_ratio": 0.67,
+    "notes_ratio": 1.0,
+    "image_query_ratio": 1.0,
     "empty_titles": 0
   },
   "raw": "{\n  \"title\": \"Elsőfokú Egyenletek Megoldása\",\n  \"subtitle\": \"8. osztály – Gyakorlás és Trükkök\",\n  \"slides\": [\n    {\n      \"title\": \"Mi az Elsőfokú Egyenlet?\",\n      \"bullets\": [\"x ismeretlenes egyenlet\"],\n      \"notes\": \"Magyarázd el, miért fontos a matematika. Kérdezz rá, mit is tudnak már.\",\n      \"layout\": \"content\",\n      \"image_query\": \"students math equation\"\n    },\n    {\n      \"title\": \"A Mérlegelv – Az Egyenlet Egyensúlya\",\n      \"bullets\": [\"Ugyanmiut mindkét oldalon\"],\n      \"notes\": \"Hasonlítsd az egyenletet egy mérleghez.  Mivel kell csinálni, hogy a mérleg ne billenjen?\",\n      \"layout\": \"section\",\n      \"image_query\": \"balance scale math\"\n    },\n    {\n      \"title\": \"Speciális Esetek: Nincs és Végtelen Megoldás\",\n      \"bullets\": [\"0 = 1 (nincs)\"],\n      \"notes\": \"Mutasd meg a végtelen megoldások eseteit.  Miért nem lehet megoldani?\",\n      \"layout\": \"image_right\",\n      \"image_query\": \"no solution math equation\"\n    },\n    {\n      \"title\": \"Zárójelbontás és Törtes Egyenletek\",\n      \"bullets\": [\"Szorzatot, törtet bontunk\"],\n      \"notes\": \"Kiemeld a fontos lépéseket.  Miért kell ezeket figyelni?\",\n      \"layout\": \"content\",\n      \"image_query\": \"algebraic equation solving\"\n    },\n    {\n      \"title\": \"Ellenőrzés: Bhelyettesítés”, Őszinte Megoldás!\",\n      \"bullets\": [\"x-et írd vissza\"],\n      \"notes\": \"Miért fontos az ellenőrzés?  Milyen hibákat lehet elkerülni?\",\n      \"layout\": \"quote\",\n      \"image_query\": \"math verification checkmark\"\n    },\n    {\n      \"title\": \"Befejezés és Következő Lépések\",\n      \"bullets\": [\"Gyakorlás teszi a mestert\"],\n      \"notes\": \"Összefoglalás, kérdések.  Mit tanultak? Mit kell gyakorolni?\",\n      \"layout\": \"closing\",\n      \"image_query\": \"classroom students learning\"\n    }\n  ]\n}",
@@ -138,15 +140,17 @@
         "image_page_url": ""
       },
       {
-        "title": "Ellenőrzés: Bhelyettesítés",
-        "bullets": [],
+        "title": "Ellenőrzés: Bhelyettesítés\", Őszinte Megoldás!",
+        "bullets": [
+          "x-et írd vissza"
+        ],
         "questions": [],
         "answers": [],
         "in_quiz": [],
-        "notes": "",
-        "layout": "section",
+        "notes": "Miért fontos az ellenőrzés?  Milyen hibákat lehet elkerülni?",
+        "layout": "quote",
         "minutes": 0,
-        "image_query": "",
+        "image_query": "math verification checkmark",
         "image_path": "",
         "image_fit": "cover",
         "accent": "",
@@ -159,15 +163,17 @@
         "image_page_url": ""
       },
       {
-        "title": "Mérlegelv: ugyanazt a műveletet mindkét oldalon.",
-        "bullets": [],
+        "title": "Befejezés és Következő Lépések",
+        "bullets": [
+          "Gyakorlás teszi a mestert"
+        ],
         "questions": [],
         "answers": [],
         "in_quiz": [],
-        "notes": "",
-        "layout": "section",
+        "notes": "Összefoglalás, kérdések.  Mit tanultak? Mit kell gyakorolni?",
+        "layout": "closing",
         "minutes": 0,
-        "image_query": "",
+        "image_query": "classroom students learning",
         "image_path": "",
         "image_fit": "cover",
         "accent": "",
@@ -180,5 +186,6 @@
         "image_page_url": ""
       }
     ]
-  }
+  },
+  "reevaluated_at": "2026-12-26T22:28:20+00:00"
 }

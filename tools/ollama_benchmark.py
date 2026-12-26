@@ -13,10 +13,14 @@ Használat (a repó gyökeréből):
     python tools/ollama_benchmark.py --only fotoszintezis
     python tools/ollama_benchmark.py --timeout 3600
     python tools/ollama_benchmark.py --resume
+    python tools/ollama_benchmark.py --reevaluate
 
 Esetenként alapból 2 futás készül (--runs), hogy a jelentés valódi
 parse-arányt és időszórást mutasson. A --resume kihagyja a már rögzített
 futásokat (azonos prompt és modell-digest mellett).
+
+A --reevaluate nem hívja a modellt: a rögzített nyers válaszokat futtatja át újra
+a jelenlegi feldolgozáson (pl. a javító réteg módosítása után).
 
 A --timeout egy válasz várakozási ideje másodpercben (alapérték 1800 s).
 Nagyobb modell CPU-n ennél is lassabb lehet: ilyenkor emeld meg.
@@ -45,10 +49,12 @@ if str(ROOT) not in sys.path:
 from slidestudio.llm.generator import (  # noqa: E402
     DeckGenerator,
     GenerationRequest,
+    IncompleteDeckError,
     build_prompt,
+    finalize_deck,
 )
 from slidestudio.llm.ollama_client import OllamaClient, OllamaError  # noqa: E402
-from slidestudio.llm.parser import DeckParseError  # noqa: E402
+from slidestudio.llm.parser import DeckParseError, parse_deck  # noqa: E402
 
 FIXTURE_DIR = ROOT / "tests" / "fixtures" / "ollama"
 DEFAULT_REPORT = ROOT / "docs" / "ollama-meres.md"
@@ -63,8 +69,7 @@ DEFAULT_MODELS = (
 DEFAULT_TIMEOUT = 1800
 # Esetenként ennyi futás készül: enélkül nem látszik a parse-arány és a szórás.
 DEFAULT_RUNS = 2
-# Ezeknél az eseteknél a siker modelltől és próbától függ (a modell néha nem ad
-# érvényes JSON-t), ezért háromszor futnak, és a jelentés pl. 2/3 arányt mutat.
+# Idézőjeles, a feldolgozást jobban próbára tevő esetek: háromszor futnak.
 FLAKY_CASES = frozenset({"walesi-bardok"})
 FLAKY_RUNS = 3
 
@@ -309,6 +314,7 @@ def _short_error(message: str, limit: int) -> str:
 
 ERROR_TIMEOUT = "időtúllépés"
 ERROR_JSON = "JSON-hiba"
+ERROR_INCOMPLETE = "hiányos válasz"
 ERROR_CONNECTION = "kapcsolódási hiba"
 ERROR_OTHER = "egyéb hiba"
 
@@ -318,6 +324,8 @@ ERROR_ADVICE = {
     "`--timeout` értékét, vagy használj gyorsabb/kevesebb paraméteres modellt",
     ERROR_JSON: "a modell válasza nem alakítható diákká – másik modell vagy "
     "egyszerűbb prompt/vázlat kell, a nyers válasz a fixture-ben megvan",
+    ERROR_INCOMPLETE: "a modell a kértnél kevesebb diát adott, vagy a válasza "
+    "félbeszakadt – futtasd újra, vagy kérj kevesebb diát",
     ERROR_CONNECTION: "az Ollama nem futott vagy a kapcsolat megszakadt – indítsd "
     "újra az Ollamát, majd futtasd újra a mérést `--resume` kapcsolóval",
     ERROR_OTHER: "nézd meg a hibaüzenetet és a nyers választ a fixture-ben",
@@ -331,6 +339,8 @@ def error_kind(message: str) -> str:
         return ERROR_OTHER
     if "nem válaszolt" in text or "timeout" in text or "timed out" in text:
         return ERROR_TIMEOUT
+    if "félbeszakadt vagy hiányos" in text:
+        return ERROR_INCOMPLETE
     if "json" in text or "feldolgozható" in text:
         return ERROR_JSON
     if "kapcsol" in text or "connection" in text:
@@ -358,7 +368,7 @@ def write_report(runs: list[Run], models: dict[str, str], report_path: Path) -> 
     lines = [
         "# Valódi Ollama-modelles generálás mérése",
         "",
-        f"Mérés ideje: {datetime.now().strftime('%Y-%m-%d %H:%M')} · eszköz: "
+        f"A jelentés készült: {datetime.now().strftime('%Y-%m-%d %H:%M')} · eszköz: "
         "`tools/ollama_benchmark.py`",
         "",
         "A mérés a valódi láncot futtatja: magyar prompt → helyi Ollama → javító réteg → "
@@ -371,9 +381,14 @@ def write_report(runs: list[Run], models: dict[str, str], report_path: Path) -> 
         "és a leghosszabb futás. A diák/pont/jegyzet oszlopok a sikeres futások "
         "legrosszabb értékét mutatják. A sikertelen futásoknál a hiba fajtája is "
         "szerepel: **időtúllépés** (a modell nem válaszolt időben), **JSON-hiba** "
-        "(a válasz nem alakítható diákká), **kapcsolódási hiba** vagy **egyéb hiba**."
-        "Az ingadozó esetek (pl. walesi-bardok) háromszor futnak, mert a siker "
-        "modelltől és próbától függ, ezért ott pl. 2/3 arány is állhat.",
+        "(a válasz nem alakítható diákká), **hiányos válasz** (kevesebb dia készült a "
+        "kértnél), **kapcsolódási hiba** vagy **egyéb hiba**. "
+        "A walesi-bardok eset a magyar idézőjelek miatt háromszor fut.",
+        "",
+        "A walesi-bardok régebbi futásainál az idő két próbát tartalmaz: a javító "
+        "réteg akkor még a „ ” idézőjelek cseréjével elrontotta az érvényes választ, "
+        "és emiatt feleslegesen kért másikat. A hiba javítása után a rögzített "
+        "válaszokat a `--reevaluate` újraértékelte, a modellek nem futottak újra.",
         "",
         "## Modellek",
         "",
@@ -442,7 +457,13 @@ def write_report(runs: list[Run], models: dict[str, str], report_path: Path) -> 
 
         counts = Counter(error_kind(run.error) for run in runs if not run.ok)
         lines += ["", "Hibák fajtája:", ""]
-        for kind in (ERROR_TIMEOUT, ERROR_JSON, ERROR_CONNECTION, ERROR_OTHER):
+        for kind in (
+            ERROR_TIMEOUT,
+            ERROR_JSON,
+            ERROR_INCOMPLETE,
+            ERROR_CONNECTION,
+            ERROR_OTHER,
+        ):
             if counts[kind]:
                 lines.append(f"- **{kind}** ({counts[kind]} futás): {ERROR_ADVICE[kind]}")
 
@@ -501,6 +522,41 @@ def run_from_fixture(data: dict) -> Run:
         prompt_sha256=data.get("prompt_sha256", ""),
         deck=data.get("deck"),
     )
+
+
+def reevaluate(fixture_dir: Path) -> list[str]:
+    """A rögzített nyers válaszok újrafeldolgozása; a megváltozott fájlok nevei."""
+    changed: list[str] = []
+    for path in sorted(fixture_dir.glob("*.json")):
+        if path.name.startswith("_"):
+            continue
+        data = json.loads(path.read_text(encoding="utf-8"))
+        request = GenerationRequest(**data["request"])
+        deck = None
+        error = ""
+        try:
+            deck = finalize_deck(parse_deck(data["raw"]), request)
+            if len(deck.slides) < request.slide_count:
+                raise IncompleteDeckError(request.slide_count, deck)
+        except (OllamaError, DeckParseError) as exc:
+            deck = None
+            error = f"{exc.__class__.__name__}: {exc}"
+        updated = {
+            "ok": deck is not None,
+            "error": error,
+            "metrics": measure(deck, request.slide_count) if deck else None,
+            "deck": deck.model_dump(mode="json") if deck else None,
+        }
+        same = data.get("ok", True) == updated["ok"] and data["deck"] == updated["deck"]
+        if same:
+            continue
+        data.update(updated)
+        data["reevaluated_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        path.write_text(
+            json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+        changed.append(path.name)
+    return changed
 
 
 def recorded_run(
@@ -648,6 +704,11 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="csak a rögzített kimenetekből újraírja a jelentést (Ollama nélkül)",
     )
+    parser.add_argument(
+        "--reevaluate",
+        action="store_true",
+        help="a rögzített nyers válaszok újrafeldolgozása és új jelentés (Ollama nélkül)",
+    )
     return parser
 
 
@@ -655,7 +716,11 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     fixture_dir = Path(args.fixtures)
 
-    if args.report_only:
+    if args.reevaluate:
+        for name in reevaluate(fixture_dir):
+            print(f"Újraértékelve: {name}")
+
+    if args.report_only or args.reevaluate:
         runs, digests = load_runs(fixture_dir)
         if not runs:
             print("Nincs rögzített kimenet.", file=sys.stderr)

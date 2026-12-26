@@ -37,8 +37,8 @@ A `Beállítások` ablakban állítható a felület témája is.
 | Változó | Jelentés |
 | --- | --- |
 | `OLLAMA_URL` | Ollama szerver, alapértelmezés `http://127.0.0.1:11434` |
-| `OLLAMA_MODEL` | Pl. `llama3.1`, `qwen2.5`, `mistral` |
-| `OLLAMA_TIMEOUT` | Egy generálás felső időkorlátja másodpercben |
+| `OLLAMA_MODEL` | Alapértelmezés: `gemma3:12b`; gyorsabb, de gyengébb: `llama3.1:8b` |
+| `OLLAMA_TIMEOUT` | Legalább ennyi másodpercet vár egy válaszra; több diánál a program magától tovább vár |
 | `PEXELS_API_KEY` | https://www.pexels.com/api/ |
 | `UNSPLASH_ACCESS_KEY` | https://unsplash.com/developers |
 | `PIXABAY_API_KEY` | https://pixabay.com/api/docs/ |
@@ -56,7 +56,7 @@ generálás pedig helyi, témahű placeholdert használ – az export így sem t
 Modell letöltése:
 
 ```bash
-ollama pull llama3.1
+ollama pull gemma3:12b
 ```
 
 ## Indítás
@@ -284,11 +284,13 @@ slidestudio/
   config.py                 Settings (.env betöltés/mentés, határok, mappák)
   history.py                visszavonás/újra verem (Qt nélkül, tesztelhető)
   project.py                .diastudio.json mentés/betöltés beágyazott képekkel
+  slide_target.py           az AI-művelet céldiájának követése (Qt nélkül)
   quality.py                export előtti ellenőrzés: hiányosságok listája (Qt nélkül)
   models/deck.py            Pydantic: Deck, Slide, Layout, ImageFit, normalizálás
   llm/
     json_repair.py          markdown-keret, extra szöveg, csonka JSON javítása
     ollama_client.py        /api/generate, hibák magyarul
+    limits.py               diaszámhoz igazított időkeret és válaszhossz, várható idő
     parser.py               válasz → Deck, elrendezés-következtetés, diaszám
     generator.py            teljes diasor + diaszintű műveletek (SlideAssistant)
   templates/themes.py       diatémák + diánkénti színfeloldás (slide_palette)
@@ -328,7 +330,13 @@ kiegyensúlyozott JSON-t keres, lezárja a csonka stringet/objektumot, eltávol�
 a trailing vesszőt, a kommenteket, a Python literálokat és az idézőjel nélküli
 kulcsokat. Ezután a `parse_deck` Pydantic-modellel validál; ismert kulcs-aliasokat
 (`cim`, `points`, `image`, `diak`, …) leképez, az ismeretlen mezőket eldobja.
-Ha a diaszám nem pontos: a felesleget levágja, a hiányt a vázlat soraiból pótolja.
+A tipográfiai idézőjeleket („ ”) csak akkor cseréli, ha a válasz másképp nem
+olvasható, mert a szövegen belül érvényesek.
+
+A várakozási idő és a válasz hossza a diák számához igazodik (`llm/limits.py`).
+A felesleges diákat a program levágja, a hiányt viszont nem pótolja töltelékkel:
+félbeszakadt vagy hiányos válasznál hibaüzenet jelenik meg, és a generálás
+újrapróbálható, vagy az elkészült diák megtarthatók.
 Egy hibás válasz után a generátor egyszer újrapróbál szigorúbb utasítással. A
 diaszintű műveletek ugyanezt a javító réteget használják, és hibás/üres válaszra
 érthető magyar hibaüzenetet adnak.
@@ -341,6 +349,10 @@ mentődik. Ha egy kép nem tölthető le (hálózat, limit, hibás válasz), a
 `create_placeholder` tiszta, témahű illusztrációt készít az
 `assets/placeholders/` mappába – így az export sosem törik el. A forrás- és
 szerzőinformációk az `assets/images/credits.json` fájlba gyűlnek.
+
+**A tanár szövege.** Az AI-válaszok tisztítása (pontszám, hossz, sorszám) csak a
+modell válaszára fut le. Mentéskor, visszavonáskor és exportkor a szöveg betű
+szerint megmarad (`Deck.from_stored`).
 
 **Projekt.** A `.diastudio.json` a diasort, a megjelenési beállításokat és a
 felhasznált képeket tartalmazza. API-kulcs soha nem kerül bele. Betöltéskor a
@@ -376,6 +388,7 @@ python tools/ollama_benchmark.py --only fotoszintezis  # egy eset
 python tools/ollama_benchmark.py --timeout 3600        # lassú, CPU-s modellhez
 python tools/ollama_benchmark.py --resume              # a meglévő futások kihagyása
 python tools/ollama_benchmark.py --report-only         # jelentés a rögzítettekből
+python tools/ollama_benchmark.py --reevaluate          # a rögzített válaszok újrafeldolgozása
 ```
 
 A mérés előtt töltsd le mind a négy modellt, különben az alapértelmezett
@@ -393,8 +406,8 @@ A `gemma3:12b` 8,2 GB, ezért a letöltés tovább tart. Letöltés után az
 `ollama pull` paranccsal pótolható, majd a mérés `--resume` kapcsolóval
 folytatható.
 
-Esetenként alapból két futás készül, az ingadozó `walesi-bardok` esetnél három
-(`--runs` mindent felülír). Így a jelentés valódi parse-arányt mutat (pl. `2/3`),
+Esetenként alapból két futás készül, az idézőjeles `walesi-bardok` esetnél három
+(`--runs` mindent felülír). Így a jelentés valódi parse-arányt mutat (pl. `1/2`),
 az időt pedig átlag ± szórás és min–max formában. Egy futás csak akkor kerül újra sorra, ha a prompt vagy a modell
 digestje megváltozott; ezt a `--resume` biztosítja.
 
@@ -413,8 +426,15 @@ tanórai használatra kész (pontos diaszám, címdia elöl, max. 6 pont, jegyze
 képkulcsszó a diák többségén). A sikertelen futás is rögzítésre kerül
 (`ok: false` és a hibaüzenet) – ilyenkor a teszt a hibaüzenetet ellenőrzi, a
 diasort nem. A jelentés megadja a hiba fajtáját is – időtúllépés, JSON-hiba,
-kapcsolódási vagy egyéb hiba –, és mellé azt, mit kell javítani. A walesi-bardok esetre két modell (OpenEuroLLM, gemma3:12b) sem
-adott érvényes JSON-t; ez valós modellkorlát, ezért a hiba a készletben marad. Modellváltás vagy szándékos prompt-módosítás után a mérést újra kell
+hiányos válasz, kapcsolódási vagy egyéb hiba –, és mellé azt, mit kell javítani.
+
+A `walesi-bardok` eset korábbi hét „JSON-hibája” nem modellkorlát volt: mind az
+52 rögzített válasz érvényes JSON. A javító réteg cserélte a magyar „ ”
+idézőjeleket `"` jelre, és ezzel elrontotta a jó választ. A javítás után a
+rögzített válaszokat a `--reevaluate` újraértékelte. Egyetlen sikertelen futás
+maradt: a `llama3.1:8b` az egyik kémiaórára 5 helyett 4 diát adott.
+
+Modellváltás vagy szándékos prompt-módosítás után a mérést újra kell
 futtatni, hogy a készlet az új állapotot tükrözze.
 
 A tesztek lefedik a Pydantic-modelleket (aliasok, diánkénti színek, illesztés),

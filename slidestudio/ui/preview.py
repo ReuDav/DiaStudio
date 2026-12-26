@@ -216,8 +216,18 @@ def paint_slide(
             max_lines,
         )
 
+    def points(top: float) -> QRectF:
+        """A nyitó, fejezet- és záró dia pontjai; a kattintható területet adja vissza."""
+        end = _draw_bullets(
+            painter, slide.bullets, x, top, width - 180 * s, 17 * s, ink, accent
+        )
+        return QRectF(x, top, width - 180 * s, max(48 * s, end - top))
+
+    several = len(slide.bullets) > 1
+
     if slide.layout is Layout.TITLE:
-        y = rect.y() + 230 * s
+        # Vázlatpontokkal feljebb kezdünk, hogy a felsorolás is kiférjen.
+        y = rect.y() + (110 if slide.bullets else 230) * s
         rule(y, 56, 4)
         y += 44 * s
         top = y
@@ -227,17 +237,21 @@ def paint_slide(
         if subtitle:
             y = text(subtitle, y + 24 * s, 21, muted, width - 200 * s, line_gap=1.35)
         if deck and deck.author:
-            text(deck.author, y + 26 * s, 13, muted, width - 200 * s)
+            y = text(deck.author, y + 26 * s, 13, muted, width - 200 * s)
+        if slide.bullets:
+            body_hit = points(y + 30 * s)
 
     elif slide.layout is Layout.SECTION:
-        y = rect.y() + 236 * s
+        y = rect.y() + (120 if several else 236) * s
         text(f"{index + 1:02d}", y, 13, accent, width, bold=True)
         rule(y + 40 * s, 56, 4)
         y += 68 * s
         top = y
         y = text(slide.title, y, 40, ink, width - 140 * s, bold=True, line_gap=1.16)
         title_hit = QRectF(x, top, width - 140 * s, max(1.0, y - top))
-        if slide.bullets:
+        if several:
+            body_hit = points(y + 30 * s)
+        elif slide.bullets:
             text(slide.bullets[0], y + 24 * s, 16, muted, width - 220 * s)
 
     elif slide.layout is Layout.QUOTE:
@@ -253,13 +267,16 @@ def paint_slide(
         title_hit = QRectF(x, top, width - 170 * s, max(1.0, y - top))
 
     elif slide.layout is Layout.CLOSING:
-        y = rect.y() + 268 * s
+        y = rect.y() + (120 if several else 268) * s
         rule(y, 56, 4)
         y += 44 * s
         top = y
         y = text(slide.title, y, 42, ink, width - 140 * s, bold=True, line_gap=1.16)
         title_hit = QRectF(x, top, width - 140 * s, max(1.0, y - top))
-        if slide.bullets:
+        if several:
+            body_hit = points(y + 30 * s)
+            y = body_hit.bottom()
+        elif slide.bullets:
             y = text(slide.bullets[0], y + 22 * s, 16, muted, width - 220 * s)
         if deck and deck.author:
             text(deck.author, y + 24 * s, 13, muted, width - 220 * s)

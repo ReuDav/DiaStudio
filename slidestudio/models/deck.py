@@ -12,7 +12,14 @@ import unicodedata
 from enum import StrEnum
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationInfo,
+    field_validator,
+    model_validator,
+)
 
 MAX_BULLETS = 6
 MAX_BULLET_CHARS = 240
@@ -108,7 +115,56 @@ _SMART_QUOTES = str.maketrans({
     "\u2019": "'",
     "\u00a0": " ",
 })
-_BULLET_PREFIX = re.compile(r"^\s*(?:[-–—•*·●▪]|\d{1,2}[.)])\s*")
+# Felsorolásjel a sor elején. A számjegy előtti kötőjel előjel („-5 °C”), nem jel.
+_BULLET_MARK = re.compile(r"^\s*(?:[•*·●▪]\s*|[-–—](?:\s+|(?=[^\s\d])))")
+# Sorszám: csak szóközzel követve, így a „3.5 liter” nem sorszámozott elem.
+_BULLET_NUMBER = re.compile(r"^\s*(\d{1,2})[.)]\s+")
+
+# A validálás környezete a már elfogadott (mentett, visszavont) tartalomhoz:
+# ilyenkor az AI-válaszoknak szánt vágások és átírások nem futhatnak le.
+_STORED = {"stored": True}
+
+
+def _is_stored(info: ValidationInfo) -> bool:
+    return bool(info.context and info.context.get("stored"))
+
+
+def _stored_text(value: Any) -> str:
+    return value.strip() if isinstance(value, str) else _clean_text(value)
+
+
+def _is_text_list(value: Any) -> bool:
+    return isinstance(value, (list, tuple)) and all(isinstance(v, str) for v in value)
+
+
+def strip_bullet_mark(text: str) -> str:
+    """A sor eleji felsorolásjel levágása; a sorszám és az előjel megmarad."""
+    return _BULLET_MARK.sub("", text, count=1).strip()
+
+
+def parse_bullet_lines(text: str) -> list[str]:
+    """A szerkesztőmező sorai vázlatpontként – darabszám-korlát nélkül."""
+    lines = (strip_bullet_mark(raw) for raw in (text or "").splitlines())
+    return [line for line in lines if line]
+
+
+def parse_answer_lines(text: str, count: int) -> list[str]:
+    """Válaszsorok a kérdések sorrendjében; az üres sor hiányzó választ jelöl."""
+    answers = [strip_bullet_mark(raw) for raw in (text or "").splitlines()][:count]
+    while answers and not answers[-1]:
+        answers.pop()
+    return answers
+
+
+def remap_quiz_flags(
+    old_questions: list[str], old_flags: list[bool], new_questions: list[str]
+) -> list[bool]:
+    """A dolgozat-jelölés a kérdést kövesse, ne a sorszámát (törlés, beszúrás)."""
+    flags = list(old_flags) + [True] * max(0, len(old_questions) - len(old_flags))
+    if len(old_questions) == len(new_questions):
+        return flags[: len(new_questions)]
+    by_text = dict(zip(old_questions, flags))
+    return [by_text.get(question, True) for question in new_questions]
 
 
 def _alias_key(value: str) -> str:
@@ -198,12 +254,16 @@ def clean_bullets(value: Any) -> list[str]:
     else:
         return []
 
+    cleaned = [text for text in (_clean_text(part) for part in parts) if text]
+    numbers = [_BULLET_NUMBER.match(text) for text in cleaned]
+    numbered = sum(1 for match in numbers if match)
+
     bullets: list[str] = []
-    for part in parts:
-        text = _clean_text(part)
-        if not text:
-            continue
-        text = _clean_text(_BULLET_PREFIX.sub("", text))
+    for position, (text, number) in enumerate(zip(cleaned, numbers), start=1):
+        # Csak a valódi sorszámot vágjuk le (1., 2., 3. …): a „19. század” marad.
+        if number and int(number.group(1)) == position and (position > 1 or numbered > 1):
+            text = text[number.end():]
+        text = _clean_text(strip_bullet_mark(text))
         if not text:
             continue
         if len(text) > MAX_BULLET_CHARS:
@@ -330,26 +390,38 @@ class Slide(BaseModel):
 
     @field_validator("title", mode="before")
     @classmethod
-    def _clean_title(cls, value: Any) -> str:
-        text = _clean_text(value)
-        text = text.lstrip("#•*-–— ").strip()
+    def _clean_title(cls, value: Any, info: ValidationInfo) -> str:
+        if _is_stored(info):
+            return _stored_text(value) or "Cím nélküli dia"
+        text = strip_bullet_mark(_clean_text(value).lstrip("#•* "))
         if len(text) > MAX_TITLE_CHARS:
             text = text[: MAX_TITLE_CHARS - 1].rstrip(" ,.;:") + "…"
         return text or "Cím nélküli dia"
 
     @field_validator("bullets", mode="before")
     @classmethod
-    def _clean_bullet_list(cls, value: Any) -> list[str]:
+    def _clean_bullet_list(cls, value: Any, info: ValidationInfo) -> list[str]:
+        if _is_stored(info) and _is_text_list(value):
+            return [text for text in map(_stored_text, value) if text]
         return clean_bullets(value)
 
     @field_validator("questions", mode="before")
     @classmethod
-    def _clean_question_list(cls, value: Any) -> list[str]:
+    def _clean_question_list(cls, value: Any, info: ValidationInfo) -> list[str]:
+        if _is_stored(info) and _is_text_list(value):
+            return [text for text in map(_stored_text, value) if text]
         return clean_bullets(value)[:MAX_QUESTIONS]
 
     @field_validator("answers", mode="before")
     @classmethod
-    def _clean_answer_list(cls, value: Any) -> list[str]:
+    def _clean_answer_list(cls, value: Any, info: ValidationInfo) -> list[str]:
+        if _is_text_list(value):
+            # Az üres elem helye számít: a válasz a saját kérdésénél marad.
+            if _is_stored(info):
+                return [_stored_text(text) for text in value]
+            return [
+                (clean_bullets([text]) or [""])[0] for text in value[:MAX_QUESTIONS]
+            ]
         return clean_bullets(value)[:MAX_QUESTIONS]
 
     @field_validator("in_quiz", mode="before")
@@ -429,8 +501,8 @@ class Slide(BaseModel):
         mode="before",
     )
     @classmethod
-    def _clean_optional(cls, value: Any) -> str:
-        return _clean_text(value)
+    def _clean_optional(cls, value: Any, info: ValidationInfo) -> str:
+        return _stored_text(value) if _is_stored(info) else _clean_text(value)
 
     @field_validator("accent", "background", mode="before")
     @classmethod
@@ -441,6 +513,11 @@ class Slide(BaseModel):
     @classmethod
     def _clean_fit(cls, value: Any) -> ImageFit:
         return normalize_fit(value)
+
+    @classmethod
+    def from_stored(cls, data: Any) -> "Slide":
+        """Már elfogadott dia visszaolvasása a szöveg átírása nélkül."""
+        return cls.model_validate(data, context=_STORED)
 
 
 class Deck(BaseModel):
@@ -501,13 +578,14 @@ class Deck(BaseModel):
 
     @field_validator("title", mode="before")
     @classmethod
-    def _clean_title(cls, value: Any) -> str:
-        return _clean_text(value) or "Névtelen diasor"
+    def _clean_title(cls, value: Any, info: ValidationInfo) -> str:
+        text = _stored_text(value) if _is_stored(info) else _clean_text(value)
+        return text or "Névtelen diasor"
 
     @field_validator("subtitle", "author", "audience", mode="before")
     @classmethod
-    def _clean_sub(cls, value: Any) -> str:
-        return _clean_text(value)
+    def _clean_sub(cls, value: Any, info: ValidationInfo) -> str:
+        return _stored_text(value) if _is_stored(info) else _clean_text(value)
 
     @field_validator("lesson_minutes", mode="before")
     @classmethod
@@ -541,8 +619,8 @@ class Deck(BaseModel):
 
     @field_validator("slides")
     @classmethod
-    def _cap_slides(cls, value: list[Slide]) -> list[Slide]:
-        return value[:60]
+    def _cap_slides(cls, value: list[Slide], info: ValidationInfo) -> list[Slide]:
+        return value if _is_stored(info) else value[:60]
 
     # ---------- kényelmi segédek ----------
 
@@ -550,7 +628,16 @@ class Deck(BaseModel):
         return self.slides[index] if 0 <= index < len(self.slides) else None
 
     def model_copy_deep(self) -> "Deck":
-        return Deck.model_validate(self.model_dump())
+        return Deck.from_stored(self.model_dump())
+
+    @classmethod
+    def from_stored(cls, data: Any) -> "Deck":
+        """Mentett vagy visszavont diasor visszaolvasása változatlan szöveggel.
+
+        Az AI-válaszok tisztítása (pontszám- és hosszkorlát, sorszám levágása)
+        itt nem futhat le, mert a tanár által beírt tartalmat rövidítené meg.
+        """
+        return cls.model_validate(data, context=_STORED)
 
 
 def _first(data: dict[str, Any], *keys: str) -> Any:

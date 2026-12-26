@@ -60,8 +60,7 @@ def test_each_case_runs_twice_by_default() -> None:
 
 
 def test_flaky_case_runs_three_times() -> None:
-    # A walesi-bardok esetnél a siker modelltől és próbától függ, ezért 3 futás
-    # kell, hogy látszódjon a valódi arány (pl. 2/3).
+    # A walesi-bardok eset magyar idézőjelei teszik próbára a feldolgozást.
     tool = _load_tool()
     assert "walesi-bardok" in tool.FLAKY_CASES
     assert tool.runs_for_case("walesi-bardok") == 3

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 import time
 from pathlib import Path
 
@@ -63,6 +62,9 @@ from ..models import (
     Slide,
     clean_color,
     normalize_layout,
+    parse_answer_lines,
+    parse_bullet_lines,
+    remap_quiz_flags,
 )
 from ..project import (
     PROJECT_SUFFIX,
@@ -71,7 +73,9 @@ from ..project import (
     load_project,
     project_fingerprint,
     save_project,
+    with_project_suffix,
 )
+from ..slide_target import SlideTarget
 from ..templates.themes import THEMES, get_theme, theme_choices
 from .generate_dialog import GenerateDialog
 from .image_dialog import ImageSearchDialog
@@ -95,8 +99,6 @@ AI_ACTIONS: list[tuple[str, str]] = [
     ("questions", "Ellenőrző kérdések"),
 ]
 
-_BULLET_PREFIX = re.compile(r"^[-–—•*·]\s*")
-_MAX_UI_BULLETS = 8
 _AUTOSAVE_INTERVAL_MS = 30_000
 AUTOSAVE_PATH = PROJECTS_DIR / "autosave.diastudio.json"
 
@@ -198,6 +200,10 @@ class MainWindow(QMainWindow):
         self._pending_drag_snapshot: dict | None = None
         self._export_worker: _ExportWorker | None = None
         self._ai_worker: SlideAIWorker | None = None
+        # Melyik diára indult az AI-művelet (közben a tanár máshová léphet).
+        self._ai_target: SlideTarget | None = None
+        # Diasorcserénél nő: régi művelet eredménye ne kerülhessen az új diasorba.
+        self._document_id = 0
         self._ollama_worker: _OllamaCheckWorker | None = None
         self._presenter: PresenterWindow | None = None
         self._autosave_worker: _AutosaveWorker | None = None
@@ -980,11 +986,15 @@ class MainWindow(QMainWindow):
         if slide is None:
             return
         new_title = self.title_edit.text().strip() or "Cím nélküli dia"
-        new_bullets = _parse_bullets(self.bullets_edit.toPlainText())
+        new_bullets = parse_bullet_lines(self.bullets_edit.toPlainText())
         new_notes = self.notes_edit.toPlainText().strip()
         new_minutes = int(self.minutes_spin.value())
-        new_questions = _parse_bullets(self.questions_edit.toPlainText())[:4]
-        new_answers = _parse_bullets(self.answers_edit.toPlainText())[: len(new_questions)]
+        new_questions = parse_bullet_lines(self.questions_edit.toPlainText())
+        new_answers = parse_answer_lines(
+            self.answers_edit.toPlainText(), len(new_questions)
+        )
+        # A lista végén álló üres válasz nem módosítás, csak hiányzó válasz.
+        old_answers = parse_answer_lines("\n".join(slide.answers), len(new_questions))
         new_query = self.image_edit.text().strip()
         if (
             slide.title == new_title
@@ -992,7 +1002,7 @@ class MainWindow(QMainWindow):
             and slide.notes == new_notes
             and slide.minutes == new_minutes
             and slide.questions == new_questions
-            and slide.answers == new_answers
+            and old_answers == new_answers
             and slide.image_query == new_query
         ):
             return
@@ -1002,6 +1012,7 @@ class MainWindow(QMainWindow):
         slide.bullets = new_bullets
         slide.notes = new_notes
         slide.minutes = new_minutes
+        slide.in_quiz = remap_quiz_flags(slide.questions, slide.in_quiz, new_questions)
         slide.questions = new_questions
         slide.answers = new_answers
         slide.image_query = new_query
@@ -1048,7 +1059,7 @@ class MainWindow(QMainWindow):
         slide = self._slide
         if slide is None:
             return
-        bullets = _parse_bullets(text)
+        bullets = parse_bullet_lines(text)
         if bullets == slide.bullets:
             return
         self._push_history()
@@ -1090,7 +1101,7 @@ class MainWindow(QMainWindow):
         snapshot = self.history.undo(self.deck)
         if snapshot is None:
             return
-        self.deck = Deck.model_validate(snapshot)
+        self.deck = Deck.from_stored(snapshot)
         self._last_snapshot = 0.0
         self._dirty = True
         self._refresh_all(min(self._index, len(self.deck.slides) - 1))
@@ -1102,7 +1113,7 @@ class MainWindow(QMainWindow):
         snapshot = self.history.redo(self.deck)
         if snapshot is None:
             return
-        self.deck = Deck.model_validate(snapshot)
+        self.deck = Deck.from_stored(snapshot)
         self._last_snapshot = 0.0
         self._dirty = True
         self._refresh_all(min(self._index, len(self.deck.slides) - 1))
@@ -1139,7 +1150,7 @@ class MainWindow(QMainWindow):
         if slide is None:
             return
         self._push_history(force=True)
-        copy = Slide.model_validate(slide.model_dump())
+        copy = Slide.from_stored(slide.model_dump())
         if len(copy.title) <= 100:
             copy.title = f"{copy.title} (másolat)"
         self.deck.slides.insert(row + 1, copy)
@@ -1432,6 +1443,7 @@ class MainWindow(QMainWindow):
         self.ai_button.setEnabled(False)
         self._set_busy(f"AI: {label} – az Ollama dolgozik…")
 
+        self._ai_target = SlideTarget(self.deck, self._index, self._document_id)
         worker = SlideAIWorker(self.settings, request, self)
         worker.succeeded.connect(self._on_ai_success)
         worker.failed.connect(self._on_ai_failed)
@@ -1441,8 +1453,19 @@ class MainWindow(QMainWindow):
         worker.start()
 
     def _on_ai_success(self, result, action: str) -> None:
-        slide = self._slide
-        if slide is None:
+        target = self._ai_target
+        index = target.find(self.deck, self._document_id) if target else None
+        if target is None or index is None:
+            self.status.setText(
+                "Az AI-művelet elkészült, de a dia már nincs a diasorban, "
+                "ezért nem írtam felül semmit."
+            )
+            return
+        slide = self.deck.slides[index]
+        if target.edited_since_start(slide, action) and not self._confirm_ai_overwrite(
+            index
+        ):
+            self.status.setText("A kézi módosításod maradt, az AI-változatot elvetettem.")
             return
         self._push_history(force=True)
         if action == "notes":
@@ -1456,10 +1479,24 @@ class MainWindow(QMainWindow):
             if result.image_query:
                 slide.image_query = result.image_query
         self._mark_dirty()
-        self._load_slide(self._index)
-        self._update_filmstrip_item(self._index)
+        if index == self._index:
+            self._load_slide(index)
+        self._update_filmstrip_item(index)
+        self._update_minutes_hint()
         self._update_history_buttons()
-        self.status.setText(f"AI: {dict(AI_ACTIONS).get(action, action)} kész.")
+        label = dict(AI_ACTIONS).get(action, action)
+        self.status.setText(f"AI: {label} kész – {index + 1}. dia.")
+
+    def _confirm_ai_overwrite(self, index: int) -> bool:
+        answer = QMessageBox.question(
+            self,
+            "A diát közben szerkesztetted",
+            f"Amíg az AI dolgozott, kézzel módosítottad a(z) {index + 1}. diát.\n"
+            "Lecseréljem a módosításodat az AI változatára?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        return answer == QMessageBox.StandardButton.Yes
 
     def _on_ai_failed(self, message: str) -> None:
         QMessageBox.warning(self, "AI-művelet sikertelen", message)
@@ -1467,6 +1504,7 @@ class MainWindow(QMainWindow):
 
     def _on_ai_finished(self) -> None:
         self._ai_worker = None
+        self._ai_target = None
         self.ai_button.setEnabled(True)
         self._set_idle()
 
@@ -1529,7 +1567,10 @@ class MainWindow(QMainWindow):
             )
             if not chosen:
                 return False
-            path = Path(chosen)
+            path = with_project_suffix(chosen)
+            # A fájlablak a kiterjesztés nélkül beírt névre nem kérdez rá.
+            if path != Path(chosen) and path.exists() and not self._confirm_replace(path):
+                return False
         try:
             saved = save_project(self.deck, self.settings, path)
         except (OSError, ProjectError) as exc:
@@ -1541,6 +1582,16 @@ class MainWindow(QMainWindow):
         self._update_window_title()
         self.status.setText(f"Projekt mentve: {saved.name}")
         return True
+
+    def _confirm_replace(self, path: Path) -> bool:
+        answer = QMessageBox.question(
+            self,
+            "Létező projekt",
+            f"Már van ilyen nevű projekt: {path.name}\nFelülírjam?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        return answer == QMessageBox.StandardButton.Yes
 
     def _open_project(self) -> None:
         if not self._confirm_discard():
@@ -1575,6 +1626,7 @@ class MainWindow(QMainWindow):
             return False
 
         self.deck = loaded.deck
+        self._document_id += 1
         self._project_path = Path(chosen)
         self.history.clear()
         self._dirty = False
@@ -1605,6 +1657,7 @@ class MainWindow(QMainWindow):
         if not self._confirm_discard():
             return
         self.deck = _starter_deck()
+        self._document_id += 1
         self._project_path = None
         self._dirty = False
         self._last_snapshot = 0.0
@@ -1677,6 +1730,7 @@ class MainWindow(QMainWindow):
         if dialog.exec() == QDialog.DialogCode.Accepted and dialog.deck is not None:
             self._push_history(force=True)
             self.deck = dialog.deck
+            self._document_id += 1
             self._mark_dirty()
             self._refresh_all(0)
             self._update_history_buttons()
@@ -1999,6 +2053,7 @@ class MainWindow(QMainWindow):
             self.status.setText(f"A félbehagyott munka nem nyitható meg: {exc}")
             return
         self.deck = loaded.deck
+        self._document_id += 1
         self.history.clear()
         self._dirty = True
         self._last_snapshot = 0.0
@@ -2014,17 +2069,6 @@ def _vline() -> QFrame:
     line.setFixedWidth(1)
     line.setFixedHeight(22)
     return line
-
-
-def _parse_bullets(text: str) -> list[str]:
-    bullets: list[str] = []
-    for raw in (text or "").replace("\r", "").split("\n"):
-        cleaned = _BULLET_PREFIX.sub("", raw).strip()
-        if cleaned:
-            bullets.append(cleaned)
-        if len(bullets) >= _MAX_UI_BULLETS:
-            break
-    return bullets
 
 
 def _layout_name(layout: Layout) -> str:

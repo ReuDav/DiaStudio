@@ -108,7 +108,8 @@ class _PptxBuilder:
     # ---------- elrendezések ----------
 
     def _title_slide(self, slide, model: Slide) -> None:
-        top = Inches(2.45)
+        # Vázlatpontokkal feljebb kezdünk, hogy a felsorolás is kiférjen.
+        top = Inches(1.0) if model.bullets else Inches(2.45)
         self._rule(slide, MARGIN_X, top, Inches(0.56), Pt(3))
         self._text(
             slide,
@@ -132,12 +133,22 @@ class _PptxBuilder:
                 18,
                 self.muted,
             )
+        self._bullets(
+            slide,
+            model.bullets,
+            MARGIN_X,
+            top + Inches(2.8 if self.deck.subtitle else 2.05),
+            Inches(10.4),
+            Inches(2.7),
+            16,
+            space_after=7,
+        )
         if self.deck.author:
             self._text(
                 slide,
                 self.deck.author,
                 MARGIN_X,
-                top + Inches(2.82),
+                top + Inches(5.6 if model.bullets else 2.82),
                 Inches(8.4),
                 Inches(0.5),
                 12,
@@ -145,30 +156,43 @@ class _PptxBuilder:
             )
 
     def _section_slide(self, slide, model: Slide, index: int) -> None:
+        several = len(model.bullets) > 1
+        lift = Inches(1.3) if several else Inches(0)
         self._text(
             slide,
             f"{index + 1:02d}",
             MARGIN_X,
-            Inches(2.05),
+            Inches(2.05) - lift,
             Inches(2.0),
             Inches(0.4),
             13,
             self.accent,
             bold=True,
         )
-        self._rule(slide, MARGIN_X, Inches(2.55), Inches(0.56), Pt(3))
+        self._rule(slide, MARGIN_X, Inches(2.55) - lift, Inches(0.56), Pt(3))
         self._text(
             slide,
             model.title,
             MARGIN_X,
-            Inches(2.95),
+            Inches(2.95) - lift,
             Inches(10.4),
             Inches(2.6),
             34,
             self.ink,
             bold=True,
         )
-        if model.bullets:
+        if several:
+            self._bullets(
+                slide,
+                model.bullets,
+                MARGIN_X,
+                Inches(3.2),
+                Inches(10.4),
+                Inches(3.2),
+                16,
+                space_after=8,
+            )
+        elif model.bullets:
             self._text(
                 slide,
                 model.bullets[0],
@@ -312,7 +336,8 @@ class _PptxBuilder:
         )
 
     def _closing_slide(self, slide, model: Slide) -> None:
-        top = Inches(2.85)
+        several = len(model.bullets) > 1
+        top = Inches(1.2) if several else Inches(2.85)
         self._rule(slide, MARGIN_X, top, Inches(0.56), Pt(3))
         self._text(
             slide,
@@ -325,7 +350,18 @@ class _PptxBuilder:
             self.ink,
             bold=True,
         )
-        if model.bullets:
+        if several:
+            self._bullets(
+                slide,
+                model.bullets,
+                MARGIN_X,
+                top + Inches(1.95),
+                Inches(10.4),
+                Inches(3.3),
+                16,
+                space_after=8,
+            )
+        elif model.bullets:
             self._text(
                 slide,
                 model.bullets[0],
@@ -341,7 +377,7 @@ class _PptxBuilder:
                 slide,
                 self.deck.author,
                 MARGIN_X,
-                top + Inches(2.1),
+                top + Inches(5.4 if several else 2.1),
                 Inches(8.6),
                 Inches(0.5),
                 12,

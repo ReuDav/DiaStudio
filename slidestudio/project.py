@@ -10,6 +10,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import os
 import re
 import threading
 from dataclasses import dataclass, field
@@ -114,7 +115,7 @@ def save_project(
     destination: str | Path,
 ) -> Path:
     """Diasor + képek + megjelenési beállítások mentése egyetlen fájlba."""
-    destination = _project_path(destination)
+    destination = with_project_suffix(destination)
     payload = {
         "app": "DiaStudio",
         "version": PROJECT_VERSION,
@@ -141,10 +142,19 @@ def save_project(
         slide_data["image_ref"] = index_by_path[key]
 
     destination.parent.mkdir(parents=True, exist_ok=True)
-    destination.write_text(
-        json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8"
-    )
+    _write_atomic(destination, json.dumps(payload, ensure_ascii=False, indent=1))
     return destination
+
+
+def _write_atomic(destination: Path, text: str) -> None:
+    """Előbb melléírja, majd kicseréli: megszakadt mentés nem rontja el a régit."""
+    temporary = destination.with_name(destination.name + ".tmp")
+    try:
+        temporary.write_text(text, encoding="utf-8")
+        os.replace(temporary, destination)
+    except OSError:
+        temporary.unlink(missing_ok=True)
+        raise
 
 
 def load_project(source: str | Path, *, images_root: Path | str = PROJECTS_DIR) -> LoadedProject:
@@ -170,7 +180,7 @@ def load_project(source: str | Path, *, images_root: Path | str = PROJECTS_DIR) 
         )
 
     try:
-        deck = Deck.model_validate(payload["deck"])
+        deck = Deck.from_stored(payload["deck"])
     except Exception as exc:  # pydantic ValidationError
         raise ProjectError(f"A projekt diasora nem értelmezhető: {exc}") from exc
 
@@ -184,7 +194,7 @@ def load_project(source: str | Path, *, images_root: Path | str = PROJECTS_DIR) 
             entry = slides_data[index]
             if isinstance(entry, dict):
                 ref = entry.get("image_ref")
-        if isinstance(ref, int) and 0 <= ref < len(names):
+        if isinstance(ref, int) and 0 <= ref < len(names) and names[ref]:
             slide.image_path = str(images_dir / names[ref])
         elif slide.image_path and not Path(slide.image_path).is_file():
             slide.image_path = ""
@@ -344,7 +354,7 @@ def default_project_path(deck: Deck) -> Path:
     return PROJECTS_DIR / f"{slugify(deck.title, fallback='diasor', max_length=60)}{PROJECT_SUFFIX}"
 
 
-def _project_path(destination: str | Path) -> Path:
+def with_project_suffix(destination: str | Path) -> Path:
     destination = Path(destination)
     if not destination.name.lower().endswith(PROJECT_SUFFIX):
         destination = destination.with_name(destination.name + PROJECT_SUFFIX)
@@ -368,8 +378,21 @@ def _safe_image_name(name: str) -> str:
     return cleaned[:96]
 
 
+def _unique_name(name: str, used: set[str]) -> str:
+    """Még nem használt fájlnév (Windowson a kis- és nagybetű azonos)."""
+    path = Path(name)
+    candidate = name
+    number = 2
+    while candidate.lower() in used:
+        candidate = f"{path.stem}-{number}{path.suffix}"
+        number += 1
+    used.add(candidate.lower())
+    return candidate
+
+
 def _extract_images(entries: Any, target: Path, warnings: list[str]) -> list[str]:
     names: list[str] = []
+    used: set[str] = set()
     if not isinstance(entries, list) or not entries:
         return names
     try:
@@ -382,7 +405,8 @@ def _extract_images(entries: Any, target: Path, warnings: list[str]) -> list[str
         if not isinstance(entry, dict):
             names.append("")
             continue
-        name = _safe_image_name(entry.get("name", "kep.webp"))
+        # Két különböző kép viselheti ugyanazt a nevet: ne írják felül egymást.
+        name = _unique_name(_safe_image_name(entry.get("name", "kep.webp")), used)
         data = entry.get("data")
         if not isinstance(data, str):
             names.append("")
@@ -416,5 +440,6 @@ __all__ = [
     "read_project_summary",
     "save_project",
     "split_audience",
+    "with_project_suffix",
     "ProjectSummary",
 ]

@@ -77,24 +77,10 @@ def _looks_like_closing(slide: Slide) -> bool:
     return any(word in text for word in ("köszön", "koszon", "thank", "kérdés", "kerdes", "q&a"))
 
 
-def ensure_slide_count(deck: Deck, count: int, outline_lines: list[str] | None = None) -> Deck:
-    """Pontos diaszám: a felesleget levágja, a hiányt vázlatpontokból pótolja."""
+def ensure_slide_count(deck: Deck, count: int) -> Deck:
+    """A kértnél több dia levágása. A hiányt nem pótolja: az a hívónak hiba."""
     count = max(1, min(60, int(count)))
     slides = deck.slides[:count]
-
-    pool = [line for line in (outline_lines or []) if line.strip()]
-    while len(slides) < count:
-        if pool:
-            title = pool.pop(0)
-            slides.append(Slide(title=title[:120], bullets=[], layout=Layout.CONTENT))
-        else:
-            slides.append(
-                Slide(
-                    title=f"Kiegészítő dia {len(slides) + 1}",
-                    bullets=["Egészítsd ki saját tartalommal."],
-                    layout=Layout.CONTENT,
-                )
-            )
 
     if slides and slides[0].layout is not Layout.TITLE and not slides[0].bullets:
         slides[0].layout = Layout.TITLE

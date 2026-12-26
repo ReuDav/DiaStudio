@@ -6,22 +6,34 @@ from typing import Any
 
 import requests
 
-from ..config import Settings
+from ..config import DEFAULT_MODEL, Settings
 
 
 class OllamaError(RuntimeError):
     """Emberi nyelvű hiba az Ollama híváshoz."""
 
 
+class OllamaBadAnswerError(OllamaError):
+    """A kapcsolat jó, de a válasz nem használható – érdemes újrapróbálni."""
+
+
+class OllamaTruncatedError(OllamaBadAnswerError):
+    """A válasz elérte a hosszkorlátot, ezért félbeszakadt."""
+
+    def __init__(self, message: str, text: str = "") -> None:
+        super().__init__(message)
+        self.text = text
+
+
 class OllamaClient:
     def __init__(
         self,
         base_url: str = "http://127.0.0.1:11434",
-        model: str = "llama3.1",
+        model: str = DEFAULT_MODEL,
         timeout: int = 180,
     ) -> None:
         self.base_url = (base_url or "http://127.0.0.1:11434").rstrip("/")
-        self.model = model or "llama3.1"
+        self.model = model or DEFAULT_MODEL
         self.timeout = max(10, int(timeout))
 
     @classmethod
@@ -48,7 +60,11 @@ class OllamaClient:
         json_mode: bool = True,
         temperature: float = 0.4,
         num_predict: int = 2400,
+        num_ctx: int | None = None,
+        timeout: int | None = None,
     ) -> str:
+        # A beállított idő az alsó határ; a hívó a feladathoz mérten emelheti.
+        wait = max(self.timeout, int(timeout or 0))
         payload: dict[str, Any] = {
             "model": self.model,
             "prompt": prompt,
@@ -59,6 +75,8 @@ class OllamaClient:
                 "top_p": 0.9,
             },
         }
+        if num_ctx:
+            payload["options"]["num_ctx"] = int(num_ctx)
         if system:
             payload["system"] = system
         if json_mode:
@@ -68,11 +86,11 @@ class OllamaClient:
             response = requests.post(
                 f"{self.base_url}/api/generate",
                 json=payload,
-                timeout=self.timeout,
+                timeout=wait,
             )
         except requests.Timeout as exc:
             raise OllamaError(
-                f"Az Ollama nem válaszolt {self.timeout} másodpercen belül. "
+                f"Az Ollama nem válaszolt {wait} másodpercen belül. "
                 "Próbálj kisebb diaszámot vagy gyorsabb modellt."
             ) from exc
         except requests.RequestException as exc:
@@ -96,7 +114,11 @@ class OllamaClient:
 
         text = data.get("response") or data.get("message", {}).get("content") or ""
         if not isinstance(text, str) or not text.strip():
-            raise OllamaError("Az Ollama üres választ adott. Próbáld újra rövidebb vázlattal.")
+            raise OllamaBadAnswerError(
+                "Az Ollama üres választ adott. Próbáld újra rövidebb vázlattal."
+            )
+        if data.get("done_reason") == "length":
+            raise OllamaTruncatedError("Az Ollama válasza félbeszakadt.", text)
         return text
 
     def check(self) -> tuple[bool, str]:
@@ -131,4 +153,10 @@ def decode_json(text: str) -> Any:
     return loads_lenient(text)
 
 
-__all__ = ["OllamaClient", "OllamaError", "decode_json"]
+__all__ = [
+    "OllamaBadAnswerError",
+    "OllamaClient",
+    "OllamaError",
+    "OllamaTruncatedError",
+    "decode_json",
+]

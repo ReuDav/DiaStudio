@@ -2,14 +2,19 @@
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass, field
 from typing import Any
 
 from ..models import Deck, Layout, Slide
 from ..models.deck import normalize_purpose
-from .json_repair import JSONRepairError, loads_lenient
-from .ollama_client import OllamaClient, OllamaError
+from .json_repair import JSONRepairError, is_truncated, loads_lenient
+from .limits import context_size, timeout_seconds, token_budget
+from .ollama_client import (
+    OllamaBadAnswerError,
+    OllamaClient,
+    OllamaError,
+    OllamaTruncatedError,
+)
 from .parser import DeckParseError, ensure_slide_count, parse_deck
 
 SYSTEM_PROMPT = (
@@ -91,28 +96,71 @@ Pontos séma:
 {_SCHEMA}"""
 
 
+class IncompleteDeckError(OllamaBadAnswerError):
+    """Kevesebb dia készült el a kértnél; a kész rész a `partial` mezőben van."""
+
+    def __init__(self, requested: int, partial: Deck | None = None) -> None:
+        self.requested = requested
+        self.partial = partial
+        ready = len(partial.slides) if partial else 0
+        super().__init__(
+            f"A válasz félbeszakadt vagy hiányos: a kért {requested} diából {ready} "
+            "készült el. Próbáld újra, vagy kérj kevesebb diát."
+        )
+
+
 class DeckGenerator:
     def __init__(self, client: OllamaClient) -> None:
         self.client = client
 
     def generate(self, request: GenerationRequest) -> Deck:
         prompt = build_prompt(request)
+        count = max(1, int(request.slide_count or 1))
+        budget = token_budget(count)
         first_error: Exception | None = None
+        partial: Deck | None = None
 
+        # Csak a rossz válasz indít újrapróbálást. Kapcsolódási hibánál, hiányzó
+        # modellnél vagy időtúllépésnél a második kör csak a várakozást duplázná.
         for attempt in range(2):
+            text = prompt if attempt == 0 else _repair_prompt(prompt, first_error)
+            truncated = False
             try:
-                raw = self.client.generate(
-                    prompt if attempt == 0 else _repair_prompt(prompt, first_error),
-                    system=SYSTEM_PROMPT,
-                    temperature=0.45 if attempt == 0 else 0.2,
-                )
+                try:
+                    raw = self.client.generate(
+                        text,
+                        system=SYSTEM_PROMPT,
+                        temperature=0.45 if attempt == 0 else 0.2,
+                        num_predict=budget,
+                        num_ctx=context_size(SYSTEM_PROMPT + text, budget),
+                        timeout=timeout_seconds(count),
+                    )
+                    truncated = is_truncated(raw)
+                except OllamaTruncatedError as exc:
+                    raw, truncated = exc.text, True
                 deck = parse_deck(raw)
-            except (OllamaError, DeckParseError) as exc:
-                first_error = exc
+            except (OllamaBadAnswerError, DeckParseError) as exc:
+                first_error = (
+                    IncompleteDeckError(count, partial) if truncated else exc
+                )
                 continue
+            except OllamaError:
+                if partial is None:
+                    raise
+                break  # a már kész diák ne vesszenek el egy kapcsolati hiba miatt
 
-            return finalize_deck(deck, request)
+            if truncated:
+                # Az utolsó dia közepén szakadt meg: a fél dia nem számít késznek.
+                deck.slides = deck.slides[:-1]
+                budget = int(budget * 1.5)
+            if not truncated and len(deck.slides) >= count:
+                return finalize_deck(deck, request)
+            if deck.slides and len(deck.slides) > (len(partial.slides) if partial else 0):
+                partial = finalize_deck(deck, request)
+            first_error = IncompleteDeckError(count, partial)
 
+        if partial is not None or isinstance(first_error, IncompleteDeckError):
+            raise IncompleteDeckError(count, partial)
         raise OllamaError(
             "Az LLM válasza nem dolgozható fel diává. "
             f"Részlet: {first_error}. Próbáld újra, vagy adj egyszerűbb vázlatot."
@@ -123,8 +171,7 @@ def finalize_deck(deck: Deck, request: GenerationRequest) -> Deck:
     """A kész válaszból lett diasor a kéréshez igazítása (diaszám, címdia, kontextus)."""
     if not deck.title or deck.title == "Névtelen diasor":
         deck.title = request.topic.strip() or deck.title
-    outline_lines = _outline_lines(request.outline)
-    deck = ensure_slide_count(deck, request.slide_count, outline_lines)
+    deck = ensure_slide_count(deck, request.slide_count)
     _ensure_title_slide(deck, request)
     deck.audience = request.audience.strip()
     deck.lesson_minutes = max(1, int(request.lesson_minutes or 45))
@@ -139,15 +186,6 @@ def _repair_prompt(original: str, error: Exception | None) -> str:
         "Most kizárólag a sémának megfelelő, érvényes JSON-t adj vissza, "
         "markdown keret és kommentár nélkül."
     )
-
-
-def _outline_lines(outline: str) -> list[str]:
-    lines = []
-    for raw in re.split(r"[\r\n]+", outline or ""):
-        text = re.sub(r"^\s*(?:[-–—•*·]|\d+[.)])\s*", "", raw).strip()
-        if len(text) >= 3:
-            lines.append(text[:120])
-    return lines
 
 
 def _ensure_title_slide(deck: Deck, request: GenerationRequest) -> None:
@@ -190,6 +228,11 @@ _SLIDE_SCHEMA = """{
   "answers": ["a kérdéshez tartozó mintaválasz, ugyanabban a sorrendben"],
   "image_query": "2-4 szavas angol képkereső kifejezés"
 }"""
+
+
+_SLIDE_TRUNCATED = (
+    "A válasz félbeszakadt, ezért a diát nem módosítottam. Próbáld újra."
+)
 
 
 class SlideEditError(ValueError):
@@ -242,15 +285,21 @@ class SlideAssistant:
     def edit(self, request: SlideEditRequest) -> Slide:
         if request.action not in SLIDE_ACTIONS:
             raise SlideEditError(f"Ismeretlen művelet: {request.action}")
+        prompt = build_slide_prompt(request)
+        budget = token_budget(1)
         try:
             raw = self.client.generate(
-                build_slide_prompt(request),
+                prompt,
                 system=SLIDE_SYSTEM_PROMPT,
                 temperature=0.35,
-                num_predict=700,
+                num_predict=budget,
+                num_ctx=context_size(SLIDE_SYSTEM_PROMPT + prompt, budget),
+                timeout=timeout_seconds(1),
             )
-        except OllamaError:
-            raise
+        except OllamaTruncatedError as exc:
+            raise SlideEditError(_SLIDE_TRUNCATED) from exc
+        if is_truncated(raw):
+            raise SlideEditError(_SLIDE_TRUNCATED)
 
         try:
             payload = loads_lenient(raw)
@@ -309,6 +358,7 @@ def generate_deck(request: GenerationRequest, client: OllamaClient) -> Deck:
 __all__ = [
     "DeckGenerator",
     "GenerationRequest",
+    "IncompleteDeckError",
     "SLIDE_ACTIONS",
     "SLIDE_SYSTEM_PROMPT",
     "SYSTEM_PROMPT",
