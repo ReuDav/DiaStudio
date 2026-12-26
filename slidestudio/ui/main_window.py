@@ -45,6 +45,8 @@ from ..images import (
 )
 from ..llm import expected_duration_text
 from ..models import (
+    FAILED,
+    PLANNED,
     Deck,
     ImageFit,
     Layout,
@@ -64,6 +66,7 @@ from .controllers import (
     AI_ACTIONS,
     AIController,
     ExportController,
+    GenerationController,
     ProjectController,
     SaveController,
 )
@@ -120,6 +123,7 @@ class MainWindow(QMainWindow):
         self.project = ProjectController(self)
         self.saving = SaveController(self)
         self.ai = AIController(self, make_worker=lambda *a, **k: SlideAIWorker(*a, **k))
+        self.generation = GenerationController(self)
         self.export = ExportController(
             self,
             make_check=lambda *a, **k: ExportCheckDialog(*a, **k),
@@ -292,6 +296,8 @@ class MainWindow(QMainWindow):
     def _build_outline_page(self) -> OutlinePage:
         page = OutlinePage()
         page.title_changed.connect(self._on_outline_title)
+        page.focus_changed.connect(self._on_outline_focus)
+        page.ai_add_requested.connect(self.generation.insert_after)
         page.layout_changed.connect(self._set_slide_layout)
         page.add_requested.connect(self._add_slide)
         page.remove_requested.connect(self._remove_slide)
@@ -326,7 +332,9 @@ class MainWindow(QMainWindow):
         self._step_index = max(STEP_TOPIC, min(index, STEP_EXPORT))
         if self._step_index == STEP_OUTLINE:
             self.outline_page.load(self.deck, self._index)
-        self.status.setText("")
+        # A futó generálás haladása lépésváltáskor is látszódjon.
+        if not self.generation.busy():
+            self.status.setText("")
         self._update_steps()
 
     def _update_steps(self) -> None:
@@ -337,16 +345,29 @@ class MainWindow(QMainWindow):
             done.add(STEP_TOPIC)
             if len(self.deck.slides) > 1:
                 done.add(STEP_OUTLINE)
-                if any(slide.bullets for slide in self.deck.slides):
+                if not any(slide.state for slide in self.deck.slides):
                     done.add(STEP_EDIT)
         self.step_bar.set_state(index, frozenset(done))
         empty = blank and index != STEP_TOPIC
         self.pages.setCurrentIndex(len(STEPS) if empty else index)
         self.back_button.setVisible(index > STEP_TOPIC)
-        self.next_button_step.setVisible(index < STEP_EXPORT and not blank)
-        self.generate_button.setVisible(index == STEP_TOPIC)
+        # Generálás közben a szélesség a haladásé; lépni a fenti lépéssávval is lehet.
+        running = self.generation.busy()
+        self.next_button_step.setVisible(
+            index < STEP_EXPORT and not blank and not running
+        )
+        states = [slide.state for slide in self.deck.slides]
+        waiting = not blank and any(states) and index in (STEP_OUTLINE, STEP_EDIT)
+        self.generate_button.setVisible(index == STEP_TOPIC and not running)
+        self.generate_all_button.setVisible(waiting and not running)
+        self.generate_all_button.setText(
+            "Összes dia elkészítése AI-val"
+            if all(states)
+            else f"A hiányzó {sum(map(bool, states))} dia elkészítése AI-val"
+        )
         # Lépésenként egyetlen gomb legyen kiemelve: a következő teendő.
-        _set_style_name(self.next_button_step, "" if index == STEP_TOPIC else "Primary")
+        next_is_main = index != STEP_TOPIC and not waiting
+        _set_style_name(self.next_button_step, "Primary" if next_is_main else "")
         if index > STEP_TOPIC:
             self.back_button.setText(f"‹ Vissza: {STEPS[index - 1].title}")
         if index < STEP_EXPORT:
@@ -357,6 +378,8 @@ class MainWindow(QMainWindow):
     def _start_blank(self) -> None:
         self._started_blank = True
         slide = self.deck.slides[0]
+        if not slide.has_text:
+            slide.state = PLANNED
         if slide.title == STARTER_TITLE and self.deck.title != STARTER_TITLE:
             slide.title = self.deck.title
         self._refresh_all(self._index)
@@ -395,8 +418,18 @@ class MainWindow(QMainWindow):
         slide.title = title
         self._mark_dirty()
         self._update_filmstrip_item(row)
+        self.outline_page.update_row(row, slide)
         if row == self._index:
             self._load_slide(row)
+
+    def _on_outline_focus(self, row: int, text: str) -> None:
+        slide = self.deck.slide(row)
+        if slide is None or slide.focus == text.strip():
+            return
+        self._push_history(force=True)
+        slide.focus = text.strip()
+        self._mark_dirty()
+        self._update_history_buttons()
 
     def _update_duration_hint(self, *_args) -> None:
         self.topic_page.duration_hint.setText(
@@ -463,6 +496,12 @@ class MainWindow(QMainWindow):
         add_button.setToolTip("Új dia beszúrása (Ctrl+N)")
         add_button.clicked.connect(lambda: self._add_slide())
         layout.addWidget(add_button)
+        add_ai_button = QPushButton("＋ Új dia AI-val")
+        add_ai_button.setToolTip("Az AI a szomszédos diákhoz illő diát ír ide")
+        add_ai_button.clicked.connect(
+            lambda: self.generation.insert_after(self._index)
+        )
+        layout.addWidget(add_ai_button)
 
         row = QHBoxLayout()
         row.setSpacing(6)
@@ -516,6 +555,14 @@ class MainWindow(QMainWindow):
         self.ai_button.setMenu(ai_menu)
         head.addWidget(self.ai_button)
         outer.addLayout(head)
+        self.regenerate_button = QPushButton("Újragenerálás – csak ez a dia")
+        self.regenerate_button.setToolTip(
+            "Az AI újraírja ennek a diának a szövegét a vázlat alapján"
+        )
+        self.regenerate_button.clicked.connect(
+            lambda: self.generation.regenerate(self._index)
+        )
+        outer.addWidget(self.regenerate_button)
 
         self.tabs = QTabWidget()
         self.tabs.setDocumentMode(True)
@@ -544,6 +591,13 @@ class MainWindow(QMainWindow):
         self.bullets_edit.setMinimumHeight(132)
         self.bullets_edit.textChanged.connect(self._apply_fields)
         layout.addWidget(self.bullets_edit, 1)
+        self.bullets_ai_button = QPushButton("Új vázlatpontok AI-val")
+        self.bullets_ai_button.setObjectName("Mini")
+        self.bullets_ai_button.setToolTip("Csak a pontokat cseréli, a cím és a jegyzet marad")
+        self.bullets_ai_button.clicked.connect(
+            lambda: self.generation.regenerate_bullets(self._index)
+        )
+        layout.addWidget(self.bullets_ai_button)
 
         layout.addWidget(section_label("A dia típusa"))
         self.layout_picker = LayoutPicker()
@@ -684,6 +738,7 @@ class MainWindow(QMainWindow):
         ask.setObjectName("Mini")
         ask.setToolTip("Két ellenőrző kérdés és a hozzájuk tartozó válasz készítése")
         ask.clicked.connect(lambda: self.ai.start_slide_ai("questions"))
+        self.notes_ai_button, self.questions_ai_button = suggest, ask
         ai_row.addWidget(suggest)
         ai_row.addWidget(ask)
         layout.addLayout(ai_row)
@@ -778,8 +833,13 @@ class MainWindow(QMainWindow):
         self.progress = QProgressBar()
         self.progress.setRange(0, 0)
         self.progress.setFixedWidth(110)
+        self.progress.setTextVisible(False)
         self.progress.setVisible(False)
         row.addWidget(self.progress)
+        self.cancel_button = QPushButton("Megszakítás")
+        self.cancel_button.clicked.connect(self.generation.cancel)
+        self.cancel_button.setVisible(False)
+        row.addWidget(self.cancel_button)
 
         self.next_button_step = QPushButton("Tovább ›")
         self.next_button_step.setObjectName("Primary")
@@ -788,10 +848,15 @@ class MainWindow(QMainWindow):
         )
         row.addWidget(self.next_button_step)
 
-        self.generate_button = QPushButton("Diasor elkészítése AI-val")
+        self.generate_button = QPushButton("Vázlat készítése AI-val")
         self.generate_button.setObjectName("Primary")
-        self.generate_button.clicked.connect(self.ai.generate_deck)
+        self.generate_button.clicked.connect(self.generation.make_outline)
         row.addWidget(self.generate_button)
+
+        self.generate_all_button = QPushButton("Összes dia elkészítése AI-val")
+        self.generate_all_button.setObjectName("Primary")
+        self.generate_all_button.clicked.connect(self.generation.generate_all)
+        row.addWidget(self.generate_all_button)
         return bar
 
     # ------------------------------------------------------------ téma
@@ -854,10 +919,10 @@ class MainWindow(QMainWindow):
         self._loading = True
         self.list.clear()
         for index, slide in enumerate(self.deck.slides):
-            item = QListWidgetItem(f"{index + 1:02d}  {slide.title}")
+            item = QListWidgetItem(self._slide_label(slide, index))
             item.setData(Qt.ItemDataRole.UserRole, index)
             item.setIcon(self._thumbnail(slide, index))
-            item.setSizeHint(QSize(0, 76))
+            item.setSizeHint(QSize(0, 80))
             item.setToolTip(f"{index + 1}. dia · {slide.title}")
             self.list.addItem(item)
         self.deck_title.setText(self.deck.title)
@@ -904,7 +969,7 @@ class MainWindow(QMainWindow):
         slide = self.deck.slide(index)
         if item is None or slide is None:
             return
-        item.setText(f"{index + 1:02d}  {slide.title}")
+        item.setText(self._slide_label(slide, index))
         item.setToolTip(f"{index + 1}. dia · {slide.title}")
         item.setIcon(self._thumbnail(slide, index))
 
@@ -1016,11 +1081,18 @@ class MainWindow(QMainWindow):
         slide.questions = new_questions
         slide.answers = new_answers
         slide.image_query = new_query
+        self._text_written(slide)
         self._mark_dirty()
         self._update_filmstrip_item(self._index)
         self._refresh_preview()
         self._update_minutes_hint()
         self._update_history_buttons()
+
+    def _text_written(self, slide: Slide) -> None:
+        """Amire a tanár maga írt szöveget, azt az AI már ne tekintse üresnek."""
+        if slide.state and slide.has_text:
+            slide.state = ""
+            self._update_steps()
 
     def _on_deck_title(self, text: str) -> None:
         if self._loading:
@@ -1064,6 +1136,7 @@ class MainWindow(QMainWindow):
             return
         self._push_history()
         slide.bullets = bullets
+        self._text_written(slide)
         self._mark_dirty()
         self._update_filmstrip_item(self._index)
         self.preview.update()
@@ -1134,12 +1207,13 @@ class MainWindow(QMainWindow):
         self._loading = False
         self._load_slide(target)
 
-    def _add_slide(self, after: int | None = None) -> None:
+    def _add_slide(self, after: int | None = None, *, focus: str = "") -> None:
         self._push_history(force=True)
         row = self._index if after is None else after
         position = min(row + 1, len(self.deck.slides))
         self.deck.slides.insert(
-            position, Slide(title="Új dia", bullets=[], layout=Layout.CONTENT)
+            position,
+            Slide(title="Új dia", layout=Layout.CONTENT, focus=focus, state=PLANNED),
         )
         self._mark_dirty()
         self._refresh_all(position)
@@ -1219,7 +1293,7 @@ class MainWindow(QMainWindow):
         for row in range(self.list.count()):
             item = self.list.item(row)
             item.setData(Qt.ItemDataRole.UserRole, row)
-            item.setText(f"{row + 1:02d}  {self.deck.slides[row].title}")
+            item.setText(self._slide_label(self.deck.slides[row], row))
         self._index = max(0, self.list.currentRow())
         self._mark_dirty()
         self._update_filmstrip_counts()
@@ -1446,6 +1520,54 @@ class MainWindow(QMainWindow):
     def _confirm_export(self, action: str) -> bool:
         return self.export.confirm_export(action)
 
+    # ------------------------------------------------------------ AI-állapot
+
+    def ai_busy(self) -> bool:
+        return self.ai.busy() or self.generation.busy()
+
+    def set_ai_buttons_enabled(self, enabled: bool) -> None:
+        for button in (
+            self.ai_button,
+            self.regenerate_button,
+            self.bullets_ai_button,
+            self.notes_ai_button,
+            self.questions_ai_button,
+            self.generate_button,
+            self.generate_all_button,
+        ):
+            button.setEnabled(enabled)
+
+    def set_generating(self, running: bool) -> None:
+        self.set_ai_buttons_enabled(not running)
+        self.cancel_button.setVisible(running)
+        self.progress.setVisible(running)
+        self.progress.setRange(0, 0)
+        self._refresh_states()
+        self._update_steps()
+
+    def show_generation(self, text: str, progress: tuple[int, int]) -> None:
+        """Futó generálás: szöveg és „kész / összes” (0 összesnél határozatlan sáv)."""
+        self.status.setText(text)
+        self.status.setToolTip(text)
+        ready, total = progress
+        self.progress.setRange(0, total)
+        self.progress.setValue(ready)
+
+    def _refresh_states(self) -> None:
+        for index, slide in enumerate(self.deck.slides):
+            running = self.generation.is_running_on(slide)
+            self.outline_page.update_row(index, slide, running=running)
+            item = self.list.item(index)
+            if item is not None:
+                item.setText(self._slide_label(slide, index, running=running))
+
+    @staticmethod
+    def _slide_label(slide: Slide, index: int, *, running: bool = False) -> str:
+        """A listában kevés a hely, ezért az állapot rövid, és a sorszám mellé kerül."""
+        state = "készül…" if running else {PLANNED: "üres", FAILED: "hibás"}.get(slide.state)
+        number = f"{index + 1:02d}"
+        return f"{number}  ({state})\n{slide.title}" if state else f"{number}  {slide.title}"
+
     # ------------------------------------------------------------ eszközök
 
     def _set_busy(self, text: str) -> None:
@@ -1482,13 +1604,15 @@ class MainWindow(QMainWindow):
             QMessageBox.information(
                 self,
                 "Folyamatban",
-                "Még dolgozom. Várd meg, amíg az AI vagy az exportálás befejeződik.",
+                "Még dolgozom. Várj, amíg az AI vagy az exportálás befejeződik.",
             )
             event.ignore()
             return
         if not self.saving.confirm_discard():
             event.ignore()
             return
+        # A diánkénti generálás bármikor abbahagyható: a vázlat a projektben marad.
+        self.generation.cancel()
         # A futó háttér-mentést be kell fejezni, különben a szál a kilépéskor megszakadna.
         self.saving.wait_for_autosave()
         event.accept()

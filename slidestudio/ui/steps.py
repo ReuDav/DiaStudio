@@ -31,7 +31,7 @@ STEPS: tuple[StepInfo, ...] = (
     ),
     StepInfo(
         "Vázlat",
-        "Nézd át a diák címét és típusát, írd át, ami nem jó. Utána jön a szerkesztés.",
+        "Nézd át és javítsd a vázlatot. Ha jó, készíttesd el belőle a diákat.",
     ),
     StepInfo(
         "Diák szerkesztése",

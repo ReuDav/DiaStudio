@@ -11,6 +11,7 @@ from .models import Deck, Slide
 
 _TEXT_FIELDS = ("title", "bullets", "image_query")
 _FIELDS_BY_ACTION: dict[str, tuple[str, ...]] = {
+    "content": ("title", "bullets", "notes"),
     "notes": ("notes",),
     "questions": ("questions", "answers", "in_quiz"),
 }

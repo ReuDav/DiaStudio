@@ -1,6 +1,8 @@
 """Adatmodellek."""
 
 from .deck import (
+    FAILED,
+    PLANNED,
     Deck,
     ImageFit,
     Layout,
@@ -15,6 +17,8 @@ from .deck import (
 )
 
 __all__ = [
+    "FAILED",
+    "PLANNED",
     "Deck",
     "ImageFit",
     "Layout",

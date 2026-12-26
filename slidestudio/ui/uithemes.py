@@ -342,7 +342,7 @@ QTreeWidget, QTableWidget {
 }
 QTreeWidget::item { padding: 5px 4px; }
 QTableWidget::item { padding: 4px 8px; }
-QTableWidget QComboBox { margin: 3px; }
+QTableWidget QComboBox { margin: 3px; padding: 2px 9px; }
 QTreeWidget::item:selected, QTableWidget::item:selected { background: @ACCENT_SOFT; color: @INK; }
 QHeaderView, QTableCornerButton::section { background: @PANEL_ALT; border: none; }
 QHeaderView::section {
@@ -360,8 +360,9 @@ QScrollArea > QWidget > QWidget { background: transparent; }
 QProgressBar {
     border: none;
     background: @HOVER;
-    border-radius: 3px;
-    max-height: 5px;
+    border-radius: 4px;
+    min-height: 8px;
+    max-height: 8px;
     text-align: center;
 }
 QProgressBar::chunk { background: @ACCENT; border-radius: 3px; }

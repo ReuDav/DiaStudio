@@ -1,19 +1,16 @@
-"""AI-vezérlő: diasor-generálás, diaszintű műveletek, az Ollama állapota."""
+"""AI-vezérlő: egy dia átalakítása és az Ollama állapota."""
 
 from __future__ import annotations
 
-from PySide6.QtWidgets import QDialog, QMessageBox
+from PySide6.QtWidgets import QMessageBox
 
 from ...llm import OllamaClient, SlideEditRequest
 from ...slide_target import SlideTarget
-from ..generate_dialog import GenerateDialog
 from ..settings_dialog import _OllamaCheckWorker
 from ..slide_ai import SlideAIWorker
-from ..steps import STEP_OUTLINE
 from .base import Controller
 
 AI_ACTIONS: list[tuple[str, str]] = [
-    ("regenerate", "Újragenerálás"),
     ("shorten", "Tömörítés"),
     ("expand", "Bővítés"),
     ("rephrase", "Átfogalmazás"),
@@ -35,7 +32,7 @@ class AIController(Controller):
         return self._ai_worker is not None and self._ai_worker.isRunning()
 
     def start_slide_ai(self, action: str) -> None:
-        if self.busy():
+        if self.window.ai_busy():
             return
         slide = self.window._slide
         if slide is None:
@@ -49,7 +46,7 @@ class AIController(Controller):
             language=self.window.settings.language,
         )
         label = dict(AI_ACTIONS).get(action, action)
-        self.window.ai_button.setEnabled(False)
+        self.window.set_ai_buttons_enabled(False)
         self.window._set_busy(f"AI: {label} – dolgozom rajta…")
 
         self._ai_target = SlideTarget(self.window.deck, self.window._index, self.window._document_id)
@@ -77,6 +74,7 @@ class AIController(Controller):
             self.window.status.setText("A kézi módosításod maradt, az AI-változatot elvetettem.")
             return
         self.window._push_history(force=True)
+        by_ai = not slide.hand_edited
         if action == "notes":
             slide.notes = result.notes
         elif action == "questions":
@@ -87,6 +85,9 @@ class AIController(Controller):
             slide.bullets = result.bullets
             if result.image_query:
                 slide.image_query = result.image_query
+        slide.state = "" if slide.has_text else slide.state
+        if by_ai:
+            slide.ai_digest = slide.content_digest()
         self.window._mark_dirty()
         if index == self.window._index:
             self.window._load_slide(index)
@@ -114,44 +115,8 @@ class AIController(Controller):
     def _on_ai_finished(self) -> None:
         self._ai_worker = None
         self._ai_target = None
-        self.window.ai_button.setEnabled(True)
+        self.window.set_ai_buttons_enabled(True)
         self.window._set_idle()
-
-    def generate_deck(self) -> None:
-        if not self.window._is_blank():
-            answer = QMessageBox.question(
-                self.window,
-                "Diasor lecserélése",
-                "A generálás lecseréli a jelenlegi diasort (Ctrl+Z visszahozza).\n"
-                "Folytassam?",
-                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-                QMessageBox.StandardButton.No,
-            )
-            if answer != QMessageBox.StandardButton.Yes:
-                return
-        dialog = GenerateDialog(
-            self.window.settings,
-            self.window,
-            initial_topic=self.window.topic_page.topic_edit.text().strip(),
-            initial_outline=self.window.deck.brief,
-            initial_count=self.window.topic_page.count_spin.value(),
-            initial_audience=self.window.deck.audience,
-            initial_minutes=self.window.deck.lesson_minutes,
-            initial_purpose=self.window.deck.purpose,
-        )
-        if dialog.exec() == QDialog.DialogCode.Accepted and dialog.deck is not None:
-            self.window._push_history(force=True)
-            for name in ("subtitle", "author"):
-                # A tanár által beírt alcím és szerző elsőbbséget élvez.
-                setattr(dialog.deck, name, getattr(self.window.deck, name) or getattr(dialog.deck, name))
-            dialog.deck.brief = self.window.deck.brief
-            self.window.deck = dialog.deck
-            self.window._document_id += 1
-            self.window._mark_dirty()
-            self.window._refresh_all(0)
-            self.window._update_history_buttons()
-            self.window.go_to_step(STEP_OUTLINE)
-            self.window.status.setText(dialog.report or "Diasor elkészült.")
 
     def check_ollama(self) -> None:
         if self._ollama_worker is not None and self._ollama_worker.isRunning():

@@ -23,7 +23,8 @@ from .models import Deck
 from .utils import slugify
 
 PROJECT_SUFFIX = ".diastudio.json"
-PROJECT_VERSION = 1
+# 2: a diák vázlat-állapota, képlicenc. Az 1-es fájlok változtatás nélkül megnyílnak.
+PROJECT_VERSION = 2
 MAX_IMAGE_BYTES = 16 * 1024 * 1024
 
 _SAFE_NAME = re.compile(r"[^A-Za-z0-9._-]+")

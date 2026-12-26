@@ -63,6 +63,7 @@ class ProjectController(Controller):
             return False
 
         self.window.deck = loaded.deck
+        self.window.generation.cancel()
         self.window._document_id += 1
         self.window._project_path = Path(chosen)
         self.window.history.clear()
@@ -96,6 +97,7 @@ class ProjectController(Controller):
             return
         self.window.deck = starter_deck()
         self.window._started_blank = False
+        self.window.generation.cancel()
         self.window._document_id += 1
         self.window._project_path = None
         self.window._dirty = False

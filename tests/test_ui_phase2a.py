@@ -10,7 +10,6 @@ from slidestudio.models import Deck, Layout, Slide
 from slidestudio.templates.themes import get_theme
 from slidestudio.ui import main_window as module
 from slidestudio.ui import preview
-from slidestudio.ui.generate_dialog import GenerateDialog
 
 
 class _Signal:
@@ -122,17 +121,3 @@ def test_elonezet_minden_pontot_kirajzol(qapp, monkeypatch, layout):
 
     assert [point for point in points if point not in drawn] == []
     assert body is not None and body.bottom() < 676
-
-
-def test_generalo_ablak_varhato_idot_es_ujraprobalast_mutat(qapp):
-    dialog = GenerateDialog(Settings())
-    assert "perc" in dialog.duration_hint.text()
-
-    partial = Deck(title="T", slides=[Slide(title="A"), Slide(title="B")])
-    dialog._on_incomplete("Hiányos válasz.", partial)
-    assert dialog.generate_button.text() == "Újrapróbálás"
-    assert dialog.generate_button.isEnabled()
-    assert "2 dia" in dialog.keep_button.text()
-
-    dialog.keep_button.click()
-    assert dialog.deck is partial

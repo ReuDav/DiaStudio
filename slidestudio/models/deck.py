@@ -7,6 +7,7 @@ eldobjuk, a hiányzó mezőket alapértékkel töltjük.
 
 from __future__ import annotations
 
+import hashlib
 import re
 import unicodedata
 from enum import StrEnum
@@ -21,6 +22,7 @@ from pydantic import (
     model_validator,
 )
 
+PLANNED, FAILED = "planned", "failed"
 MAX_BULLETS = 6
 MAX_BULLET_CHARS = 240
 MAX_TITLE_CHARS = 120
@@ -311,6 +313,13 @@ class Slide(BaseModel):
     image_author: str = ""
     image_author_url: str = ""
     image_page_url: str = ""
+    # Miről szóljon a dia: a vázlat rövid leírása, a generáló ebből dolgozik.
+    focus: str = ""
+    # "" = kész vagy kézi dia, "planned" = csak a vázlatban van meg, "failed" = az AI
+    # nem tudta elkészíteni, újra kell próbálni.
+    state: str = ""
+    # Az AI által írt tartalom ujjlenyomata: ebből látszik, hogy átírta-e a tanár.
+    ai_digest: str = ""
 
     @model_validator(mode="before")
     @classmethod
@@ -386,6 +395,9 @@ class Slide(BaseModel):
                 data, "image_author_url", "photographer_url", "author_page"
             ),
             "image_page_url": _first(data, "image_page_url", "photo_page", "page_url"),
+            "focus": data.get("focus"),
+            "state": data.get("state"),
+            "ai_digest": data.get("ai_digest"),
         }
 
     @field_validator("title", mode="before")
@@ -498,11 +510,18 @@ class Slide(BaseModel):
         "image_author",
         "image_author_url",
         "image_page_url",
+        "focus",
+        "ai_digest",
         mode="before",
     )
     @classmethod
     def _clean_optional(cls, value: Any, info: ValidationInfo) -> str:
         return _stored_text(value) if _is_stored(info) else _clean_text(value)
+
+    @field_validator("state", mode="before")
+    @classmethod
+    def _clean_state(cls, value: Any) -> str:
+        return value if value in (PLANNED, FAILED) else ""
 
     @field_validator("accent", "background", mode="before")
     @classmethod
@@ -513,6 +532,19 @@ class Slide(BaseModel):
     @classmethod
     def _clean_fit(cls, value: Any) -> ImageFit:
         return normalize_fit(value)
+
+    @property
+    def has_text(self) -> bool:
+        return bool(self.bullets or self.notes.strip())
+
+    def content_digest(self) -> str:
+        text = "\0".join([self.title, *self.bullets, "", self.notes])
+        return hashlib.blake2b(text.encode("utf-8"), digest_size=8).hexdigest()
+
+    @property
+    def hand_edited(self) -> bool:
+        """Van-e a dián olyan szöveg, amit a tanár írt vagy javított."""
+        return self.has_text and self.ai_digest != self.content_digest()
 
     @classmethod
     def from_stored(cls, data: Any) -> "Slide":

@@ -107,6 +107,23 @@ python gtk_bundle.py                     # ellenőrzés, hiba esetén 1-es kilé
 python gtk_bundle.py --write-manifest    # a gép készletéből újraírja a listát
 ```
 
+## Diasor készítése AI-val
+
+1. **Téma és beállítások:** írd be a témát és a közönséget, majd *Vázlat készítése
+   AI-val*.
+2. **Vázlat:** nézd át a dia-címeket, a típusokat és a „Miről szóljon?” leírást. Írd
+   át, töröld vagy rendezd át, ami nem jó. Diaszöveg csak ezután készül:
+   *Összes dia elkészítése AI-val*.
+3. **Diák szerkesztése:** a diák egymás után készülnek el („3/10 dia kész”). Közben
+   szerkeszthetsz, és a *Megszakítás* gombbal bármikor megállhatsz: a kész diák
+   megmaradnak, a többit később folytathatod, mentés után is.
+
+Ha egy dia nem sikerül, a többi attól még elkészül, a hibásat pedig a vázlat
+pirossal jelöli, és újra megpróbálható. Az *Újragenerálás* csak az aktuális diát
+írja újra, az *Új vázlatpontok AI-val* csak a pontjait; kézzel szerkesztett diánál
+előbb rákérdez. A *＋ Új dia AI-val* a szomszédos diákhoz illő diát szúr be. Az AI
+tévedhet: a tényeket óra előtt ellenőrizd.
+
 ## Felület
 
 ```
@@ -325,7 +342,6 @@ slidestudio/
     quiz_picker.py          kérdésbank-áttekintő: szerkesztés és válogatás a dolgozathoz
     export_check.py         export előtti hiányosság-lista, ugrással a diára
     slide_ai.py             háttérszál a diaszintű AI-műveletekhez
-    generate_dialog.py      teljes diasor generálása (Ollama)
     settings_dialog.py      Ollama, API-kulcsok, képméretek, témák
 tests/                      pytest tesztek
 ```

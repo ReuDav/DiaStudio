@@ -186,6 +186,7 @@ class SaveController(Controller):
             self.window.status.setText(f"A félbehagyott munkát nem tudtam megnyitni. {friendly_error(exc)}")
             return
         self.window.deck = loaded.deck
+        self.window.generation.cancel()
         self.window._document_id += 1
         self.window.history.clear()
         self.window._dirty = True
