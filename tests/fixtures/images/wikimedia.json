@@ -1,0 +1,95 @@
+{
+ "query": {
+  "pages": [
+   {
+    "pageid": 18858,
+    "ns": 6,
+    "title": "File:Leaf 1 web.jpg",
+    "index": 1,
+    "imagerepository": "local",
+    "imageinfo": [
+     {
+      "width": 1024,
+      "height": 768,
+      "thumburl": "https://upload.wikimedia.org/wikipedia/commons/f/f4/Leaf_1_web.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/f/f4/Leaf_1_web.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+      "mime": "image/jpeg",
+      "extmetadata": {
+       "Artist": {
+        "value": "Jon Sullivan",
+        "source": "commons-desc-page"
+       },
+       "LicenseShortName": {
+        "value": "Public domain",
+        "source": "commons-desc-page",
+        "hidden": ""
+       }
+      }
+     }
+    ]
+   },
+   {
+    "pageid": 166598,
+    "ns": 6,
+    "title": "File:Lisc lipy.jpg",
+    "index": 3,
+    "imagerepository": "local",
+    "imageinfo": [
+     {
+      "width": 1014,
+      "height": 1200,
+      "thumburl": "https://upload.wikimedia.org/wikipedia/commons/c/c7/Lisc_lipy.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/c/c7/Lisc_lipy.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+      "mime": "image/jpeg",
+      "extmetadata": {
+       "Artist": {
+        "value": "Krzysztof P. Jasiutowicz",
+        "source": "commons-desc-page"
+       },
+       "LicenseShortName": {
+        "value": "CC BY-SA 3.0",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "LicenseUrl": {
+        "value": "http://creativecommons.org/licenses/by-sa/3.0/",
+        "source": "commons-desc-page"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "pageid": 113350303,
+    "ns": 6,
+    "title": "File:Green leaf texture.jpg",
+    "index": 2,
+    "imagerepository": "local",
+    "imageinfo": [
+     {
+      "width": 3500,
+      "height": 2333,
+      "thumburl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0b/Green_leaf_texture.jpg/1920px-Green_leaf_texture.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/0/0b/Green_leaf_texture.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+      "mime": "image/jpeg",
+      "extmetadata": {
+       "Artist": {
+        "value": "<a href=\"//commons.wikimedia.org/wiki/User:Bloxgros\" title=\"User:Bloxgros\">Martin Vorel martinvorel.com</a>",
+        "source": "commons-desc-page"
+       },
+       "LicenseShortName": {
+        "value": "CC BY-SA 4.0",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "LicenseUrl": {
+        "value": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "commons-desc-page"
+       }
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

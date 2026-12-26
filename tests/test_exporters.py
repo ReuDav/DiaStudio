@@ -21,6 +21,7 @@ from slidestudio.exporters import (
 )
 import slidestudio.exporters.handout_exporter as handout_exporter
 import slidestudio.exporters.quiz_exporter as quiz_exporter
+from slidestudio.credits import with_credits
 from slidestudio.images import create_placeholder
 from slidestudio.models import Deck, Layout, Slide
 from slidestudio.quality import check_deck
@@ -84,22 +85,70 @@ def test_html_export_onallo_dokumentum(deck, tmp_path):
     assert "@media print" in text
 
 
-def test_html_export_hotlinkel_es_attributal(deck, tmp_path):
-    """Unsplash-előírás: a fotó a CDN-ről jön, a fotós és az Unsplash linkelt."""
+def _internet_image(deck) -> Slide:
     slide = deck.slides[2]
-    slide.image_url = "https://images.unsplash.com/photo-1?w=1200"
-    slide.image_source = "unsplash"
-    slide.image_author = "Fotós Anna"
-    slide.image_author_url = "https://unsplash.com/@anna"
-    slide.image_page_url = "https://unsplash.com/photos/1"
+    slide.set_image(
+        slide.image_path,
+        url="https://images.example.org/leaf.jpg",
+        source="wikimedia",
+        author="Fotós <Anna>",
+        page_url="https://commons.wikimedia.org/?curid=1",
+        title="Zöld levél",
+        license="CC BY-SA 4.0",
+        license_url="https://creativecommons.org/licenses/by-sa/4.0/",
+    )
+    return slide
 
-    result = export_html(deck, tmp_path / "hotlink.html", THEME)
-    text = result.path.read_text(encoding="utf-8")
 
-    assert 'src="https://images.unsplash.com/photo-1?w=1200"' in text
-    assert "Photo by" in text
-    assert ">Unsplash</a>" in text
-    assert "utm_source=dia_studio" in text
+def test_html_export_a_helyi_kepet_hasznalja_sosem_az_internetet(deck, tmp_path):
+    slide = _internet_image(deck)
+    text = export_html(deck, tmp_path / "a.html", THEME).path.read_text(encoding="utf-8")
+    assert "images.example.org" not in text
+    assert text.count('src="data:image/') == 1
+
+    slide.image_path = ""
+    text = export_html(deck, tmp_path / "b.html", THEME).path.read_text(encoding="utf-8")
+    assert "<img" not in text
+
+
+def test_forraslista_az_utolso_dian(deck, tmp_path):
+    _internet_image(deck)
+    count = len(deck.slides)
+
+    text = export_html(deck, tmp_path / "a.html", THEME).path.read_text(encoding="utf-8")
+    assert "Képek forrása" in text and "Fotós &lt;Anna&gt;" in text
+    assert '<a href="https://commons.wikimedia.org/?curid=1">' in text
+
+    slides = Presentation(str(export_pptx(deck, tmp_path / "a.pptx", THEME).path)).slides
+    last = " ".join(s.text_frame.text for s in slides[count].shapes if s.has_text_frame)
+    for part in ("3. dia", "Zöld levél", "Fotós <Anna>", "CC BY-SA 4.0", "curid=1"):
+        assert part in last
+    assert "licenses/by-sa/4.0" in slides[count].notes_slide.notes_text_frame.text
+
+    export_pdf(deck, tmp_path / "a.pdf", THEME)
+    assert len(deck.slides) == count, "az export nem módosíthatja a diasort"
+
+
+def test_sajat_kephez_nem_keszul_forraslista(deck):
+    assert with_credits(deck) is deck
+
+
+def test_forraslista_tobb_diara_oszlik_es_osszevonja_az_azonos_kepet(deck):
+    source = _internet_image(deck)
+    copies = [source.model_copy(deep=True) for _ in range(9)]
+    for number, slide in enumerate(copies):
+        slide.image_author = f"Fotós {number // 2}"
+    listed = with_credits(Deck(title="T", slides=copies)).slides[9:]
+    assert [len(slide.bullets) for slide in listed] == [4, 1]
+    assert listed[0].bullets[0].startswith("1., 2. dia: ")
+
+
+def test_regi_projekt_kepenek_forrasa_megmarad(deck):
+    slide = deck.slides[2]
+    slide.set_image(slide.image_path, source="unsplash", author="Régi Fotós", url="https://x")
+    assert "Régi Fotós, Unsplash" in with_credits(deck).slides[-1].bullets[0]
+    slide.set_image(slide.image_path, credit="Fotós · Pixabay")
+    assert "Fotós · Pixabay" in with_credits(deck).slides[-1].bullets[0]
 
 
 def test_pptx_export_diakok_es_jegyzet(deck, tmp_path):

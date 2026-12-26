@@ -14,6 +14,7 @@ from PIL import Image, ImageDraw, ImageOps
 
 from .. import slide_plan as sp
 from ..errors import friendly_error
+from ..credits import with_credits
 from ..models import Deck, Layout, Slide
 from ..slide_plan import Block, FlowStyle, Step, flow, plan_slide
 from ..templates.themes import SlidePalette, Theme, slide_palette
@@ -107,6 +108,7 @@ def export_pdf(deck: Deck, destination: str | Path, theme: Theme) -> ExportResul
         destination = destination.with_suffix(".pdf")
     destination.parent.mkdir(parents=True, exist_ok=True)
 
+    deck = with_credits(deck)
     error = write_pdf(build_document(deck, theme, print_mode=True), destination)
     if error is None:
         return ExportResult(path=destination, engine="weasyprint")

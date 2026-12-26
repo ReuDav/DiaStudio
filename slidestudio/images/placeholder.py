@@ -69,8 +69,6 @@ def create_placeholder(
         path=destination,
         width=width,
         height=height,
-        source="placeholder",
-        author="DiaStudio",
         is_placeholder=True,
     )
 

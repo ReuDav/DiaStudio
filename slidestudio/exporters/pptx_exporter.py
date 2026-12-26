@@ -17,6 +17,7 @@ from pptx.util import Inches, Pt
 
 from .. import slide_plan as sp
 from ..errors import friendly_error
+from ..credits import with_credits
 from ..models import Deck, Layout, Slide
 from ..slide_plan import Block, plan_slide
 from ..templates.themes import Theme, slide_palette
@@ -138,7 +139,7 @@ def export_pptx(deck: Deck, destination: str | Path, theme: Theme) -> ExportResu
         presentation = Presentation()
         presentation.slide_width = SLIDE_W
         presentation.slide_height = SLIDE_H
-        builder = _PptxBuilder(presentation, deck, theme)
+        builder = _PptxBuilder(presentation, with_credits(deck), theme)
         builder.build()
         presentation.save(str(destination))
     except Exception as exc:  # python-pptx sokféle hibát dobhat

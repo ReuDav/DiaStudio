@@ -138,5 +138,5 @@ def test_kliens_atadja_a_kereteket_es_jelzi_a_csonka_valaszt(monkeypatch):
 
 def test_varhato_ido_szovege():
     assert OllamaClient().model == "gemma3:12b"
-    assert "6–12 perc" in expected_duration_text("gemma3:12b", 8)
+    assert "13–27 perc" in expected_duration_text("gemma3:12b", 8)
     assert "több percig" in expected_duration_text("ismeretlen", 8)

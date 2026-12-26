@@ -39,19 +39,14 @@ A `Beállítások` ablakban állítható a felület témája is.
 | `OLLAMA_URL` | Ollama szerver, alapértelmezés `http://127.0.0.1:11434` |
 | `OLLAMA_MODEL` | Alapértelmezés: `gemma3:12b`; gyorsabb, de gyengébb: `llama3.1:8b` |
 | `OLLAMA_TIMEOUT` | Legalább ennyi másodpercet vár egy válaszra; több diánál a program magától tovább vár |
-| `PEXELS_API_KEY` | https://www.pexels.com/api/ |
-| `UNSPLASH_ACCESS_KEY` | https://unsplash.com/developers |
-| `PIXABAY_API_KEY` | https://pixabay.com/api/docs/ |
-| `UNSPLASH_HOURLY_LIMIT` | Az Unsplash óránkénti keretének felső korlátja; az érvényes értéket a program a válaszfejlécből veszi át (demo: 50, production: 1000) |
-| `IMAGE_PROVIDER_ORDER` | Keresési sorrend, pl. `pexels,unsplash,pixabay` |
+| `PEXELS_API_KEY` | Nem kötelező; https://www.pexels.com/api/ |
 | `IMAGE_MAX_WIDTH`, `IMAGE_MAX_HEIGHT` | Kép átméretezés felső korlátja (px) |
 | `IMAGE_QUALITY`, `IMAGE_FORMAT` | `webp` / `jpeg` / `png`, 40–95 |
 | `THEME` | `minimal-light`, `minimal-sand`, `minimal-slate`, `minimal-ink` |
 | `UI_THEME` | `studio-light`, `studio-dark`, `studio-editorial` |
 | `LANGUAGE` | A generált diák nyelve (`hu`, `en`, …) |
 
-Bármelyik kép API-kulcs elég. Kulcs nélkül a kereső egyértelmű útmutatást ad, a
-generálás pedig helyi, témahű placeholdert használ – az export így sem törik el.
+A képkereséshez nem kell kulcs, lásd a *Képek* részt.
 
 Modell letöltése:
 
@@ -249,49 +244,32 @@ forgatókönyv, tanulói kivonat, valamint a kérdésbank tanári és tanulói p
 tanulói anyag A4-es, nyomtatásra kész; PDF-hez a `weasyprint` kell, nélküle a
 program HTML-t ír, amit böngészőből Ctrl+P-vel PDF-be nyomtathatsz.
 
-## Vízjelmentes stock fotók
+## Képek
 
-A kereső kizárólag hivatalos, licencelt API-kat használ – **nincs scraping és
-nincs vízjelezett előnézet**:
+A 3. lépés *Kép és szín* fülén három lehetőség van:
 
-- **Pexels** – `PEXELS_API_KEY`
-- **Unsplash** – `UNSPLASH_ACCESS_KEY`
-- **Pixabay** – `PIXABAY_API_KEY`
+- **Kép keresése…** – bélyegképek közül választasz, magától semmi nem kerül a diára.
+  Az AI minden diához javasol angol keresőszót, ezt átírhatod.
+- **Saját kép…** – kép a gépedről; a képfájlt be is húzhatod az ablakba.
+- **Kép nélkül** – a szöveg a teljes diát megkapja.
 
-**Unsplash kéréskeret.** A fejlesztői (demo) kulcs óránként 50 kérést enged,
-a jóváhagyott (production) kulcs 1000-et. A program nem kérdezi meg kézzel:
-minden válaszból kiolvassa az `X-Ratelimit-Limit` fejlécet, és ahhoz igazítja a
-keretet – így jóváhagyás után magától 1000-rel számol, demo kulcsnál pedig 50-nel
-marad (HTTP 429 után a keret a pillanatnyi felhasználásnál megáll). A számlálás
-az `assets/images/api_usage.json` fájlban van, így újraindítás után sem léphető túl.
-Egy keresés szolgáltatónként legfeljebb két kulcsszó-változatot kérdez le, a
-találatok 30 percig gyorsítótárból jönnek, képfelhasználáskor pedig megtörténik
-az Unsplash előírta letöltés-jelzés. Keretkimerüléskor a program nem hibázik el,
-hanem a már letöltött képekkel és a helyi placeholderrel dolgozik tovább – a
-keret legkésőbb egy óra múlva újra feltöltődik.
+| Forrás | Kulcs | Tudnivaló |
+| --- | --- | --- |
+| Openverse | nem kell | naponta csak néhány ingyenes keresést enged (2026 decemberében 10-et) |
+| Wikimedia Commons | nem kell | ha az Openverse kerete elfogyott vagy kevés a találat, innen jönnek a képek |
+| Pexels | saját, ingyenes, nem kötelező | <https://www.pexels.com/api/>, a kulcsot a Beállításokban add meg |
 
-**Unsplash production (1000 kérés/óra).** Az emeléshez az Unsplash API-előírásait
-kell teljesíteni, ezért a DiaStudio:
+Csak szabadon módosítható képek jelennek meg: közkincs, CC0, CC BY, CC BY-SA és
+Pexels-licenc. A módosítást tiltó (ND) és a csak nem kereskedelmi (NC) képek
+kimaradnak.
 
-- a dia a szolgáltató CDN-jén lévő **eredeti URL-t** tárolja (`image_url`), és a
-  HTML-export ezt tölti be (hotlink), nem a helyi másolatot;
-- a dián **linkelt attribúció** szerepel (fotós profilja + Unsplash, mindkettő
-  `?utm_source=dia_studio&utm_medium=referral` paraméterrel);
-- a kiválasztáskor meghívja a `links.download_location` végpontot;
-- a helyi, optimalizált másolat csak a PPTX/PDF exporthoz és az offline
-  előnézethez kell (ezek a formátumok nem tudnak URL-t beágyazni).
+A választott kép átméretezve a gépre és a projektfájlba kerül, ezért a projekt és
+minden export internet nélkül is teljes. Az internetes képek szerzője, forrása és
+licence a PPTX, PDF és HTML végén egy *Képek forrása* dián szerepel. Saját képhez nem
+készül ilyen.
 
-A `Kép kulcsszó` mező mellett a **Keresés** gomb nyitja a találati rácsot:
-miniatűrök, tájolás (fekvő / álló / négyzet), forrás és fotós a kiválasztásnál,
-egy kattintásos beillesztés. A keresés a beírt kifejezést, annak egyszerűsített
-változatát és a beépített magyar→angol szótár szerinti fordítását is kipróbálja
-– a párbeszéd kiírja, milyen változatokkal keresett.
-
-A kiválasztott kép letöltés után Pillow-val optimalizálódik (átméretezés,
-metaadat-mentesítés, WEBP/JPEG/PNG) a helyi cache-be, ezért a PPTX/HTML/PDF
-export nem függ a hálózattól. A fotós/forrás adat a dia `image_credit` mezőjébe
-és az `assets/images/credits.json` fájlba kerül. Kép csere a keresővel, törlés a
-**Törlés** gombbal; illesztés `cover` (körbevág) vagy `contain` (aránytartó).
+Az Unsplash és a Pixabay kikerült a programból. A régi projektek képei és
+forrásadatai megmaradnak.
 
 ## Architektúra
 

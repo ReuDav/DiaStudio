@@ -8,6 +8,7 @@ szerkeszteni, átrendezni vagy törölni.
 from __future__ import annotations
 
 import threading
+import time
 from collections.abc import Callable
 from typing import Any
 
@@ -77,6 +78,7 @@ class GenerationController(Controller):
         # „Összes dia”: hány dia volt hátra az induláskor, és mennyi lett kész.
         self._batch = False
         self._total = self._ready = 0
+        self._batch_start = 0.0
         self._tried: list[Slide] = []
 
     # ------------------------------------------------------------ indítás
@@ -125,6 +127,7 @@ class GenerationController(Controller):
             slide.state = PLANNED
         self._batch, self._total, self._ready = True, len(missing), 0
         self._tried = []
+        self._batch_start = time.monotonic()
         self._next_in_batch()
 
     def regenerate(self, index: int) -> None:
@@ -219,7 +222,9 @@ class GenerationController(Controller):
         job.start()
 
     def _show(self, tail: str) -> None:
-        text = f"{self._ready}/{self._total} dia kész · " if self._batch else ""
+        text = ""
+        if self._batch:
+            text = f"{self._ready}/{self._total} dia kész{self._time_left()} · "
         text += self._title
         self.window.show_generation(
             f"{text} – {tail}"
@@ -227,6 +232,14 @@ class GenerationController(Controller):
             else f"{text}… Az első szavakra 1–2 percet is várhatsz.",
             (self._ready, self._total) if self._batch else (0, 0),
         )
+
+    def _time_left(self) -> str:
+        """Becslés az eddig elkészült diák tempójából, ezen a gépen."""
+        if not self._ready:
+            return ""
+        pace = (time.monotonic() - self._batch_start) / self._ready
+        minutes = max(1, round(pace * (self._total - self._ready) / 60))
+        return f", még kb. {minutes} perc"
 
     def _next_in_batch(self) -> None:
         for index, slide in enumerate(self.window.deck.slides):

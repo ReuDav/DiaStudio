@@ -99,7 +99,7 @@ def test_vazlat_jovahagyas_utan_keszulnek_a_diak(window):
     window.outline_page.table.item(1, 0).setText("Átírt cím")
     window.generate_all_button.click()
     _run_next()
-    assert "1/4 dia kész" in window.status.text()
+    assert "1/4 dia kész, még kb. 1 perc" in window.status.text()
     _run_all()
 
     assert [s.title for s in window.deck.slides][1] == "Átírt cím"

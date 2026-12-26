@@ -6,12 +6,13 @@ import time
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QRectF, QSize, Qt, QTimer
-from PySide6.QtGui import QColor, QIcon, QKeySequence, QPainter, QPen, QPixmap, QShortcut
+from PySide6.QtGui import QColor, QIcon, QKeySequence, QPainter, QPen, QPalette, QPixmap, QShortcut
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QApplication,
     QComboBox,
     QDialog,
+    QFileDialog,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -41,7 +42,6 @@ from ..history import DeckHistory
 from ..images import (
     ImageService,
     attribution_html,
-    provider_label,
 )
 from ..llm import expected_duration_text
 from ..models import (
@@ -97,6 +97,16 @@ from .widgets import ColorField, LayoutPicker, hint_label, section_label
 _AUTOSAVE_INTERVAL_MS = 30_000
 
 
+_NO_IMAGE = "Még nincs kép. Keress egyet, vagy húzz ide egy képfájlt."
+_IMAGE_SUFFIXES = (".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif", ".tif", ".tiff")
+
+
+def _dropped_image(mime) -> str:
+    """Az ablakba húzott első képfájl útvonala, vagy üres szöveg."""
+    paths = [url.toLocalFile() for url in mime.urls() if url.isLocalFile()]
+    return next((path for path in paths if path.lower().endswith(_IMAGE_SUFFIXES)), "")
+
+
 class MainWindow(QMainWindow):
     def __init__(self, settings: Settings, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -124,6 +134,8 @@ class MainWindow(QMainWindow):
         self.saving = SaveController(self)
         self.ai = AIController(self, make_worker=lambda *a, **k: SlideAIWorker(*a, **k))
         self.generation = GenerationController(self)
+        self._image_service: ImageService | None = None
+        self.setAcceptDrops(True)
         self.export = ExportController(
             self,
             make_check=lambda *a, **k: ExportCheckDialog(*a, **k),
@@ -653,8 +665,16 @@ class MainWindow(QMainWindow):
         self.image_search_button = QPushButton("Kép keresése…")
         self.image_search_button.clicked.connect(self._open_image_search)
         row.addWidget(self.image_search_button)
-        self.image_clear_button = QPushButton("Kép törlése")
-        self.image_clear_button.setToolTip("A dia képének eltávolítása")
+        self.image_file_button = QPushButton("Saját kép…")
+        self.image_file_button.setToolTip(
+            "Kép a gépedről. Be is húzhatod a képfájlt az ablakba."
+        )
+        self.image_file_button.clicked.connect(self._choose_image_file)
+        row.addWidget(self.image_file_button)
+        self.image_clear_button = QPushButton("Kép nélkül")
+        self.image_clear_button.setToolTip(
+            "Leveszi a képet, és a szöveg a teljes diát megkapja"
+        )
         self.image_clear_button.clicked.connect(self._remove_image)
         row.addWidget(self.image_clear_button)
         layout.addLayout(row)
@@ -665,7 +685,7 @@ class MainWindow(QMainWindow):
         self.fit_combo.currentIndexChanged.connect(self._on_fit_changed)
         layout.addWidget(self.fit_combo)
 
-        self.image_thumb = QLabel("Ezen a dián nincs kép")
+        self.image_thumb = QLabel(_NO_IMAGE)
         self.image_thumb.setObjectName("ImageThumb")
         self.image_thumb.setFixedHeight(96)
         self.image_thumb.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -865,6 +885,10 @@ class MainWindow(QMainWindow):
         palette = get_ui_palette(key)
         app = QApplication.instance()
         if app is not None:
+            # A hivatkozások színét a stíluslap nem állítja, csak a paletta.
+            colors = app.palette()
+            colors.setColor(QPalette.ColorRole.Link, QColor(palette.accent))
+            app.setPalette(colors)
             app.setStyleSheet(build_stylesheet(palette))
         self.settings.ui_theme = palette.key
         self.preview.set_backdrop(palette.bg)
@@ -1381,7 +1405,7 @@ class MainWindow(QMainWindow):
         pixmap = QPixmap(path) if path and Path(path).is_file() else QPixmap()
         if pixmap.isNull():
             self.image_thumb.setPixmap(QPixmap())
-            self.image_thumb.setText("Ezen a dián nincs kép")
+            self.image_thumb.setText(_NO_IMAGE)
             self.credit_label.setText("")
         else:
             self.image_thumb.setText("")
@@ -1399,6 +1423,8 @@ class MainWindow(QMainWindow):
                         slide.image_source,
                         author_url=slide.image_author_url,
                         page_url=slide.image_page_url,
+                        license_name=slide.image_license,
+                        license_url=slide.image_license_url,
                     )
                 )
             else:
@@ -1411,31 +1437,80 @@ class MainWindow(QMainWindow):
         slide = self._slide
         if slide is None:
             return
-        service = ImageService(self.settings)
-        dialog = ImageSearchDialog(service, slide.image_query or slide.title, self)
-        if dialog.exec() != QDialog.DialogCode.Accepted or dialog.asset is None:
+        # Egy példány él végig, hogy ugyanaz a keresés ne fogyassza újra a keretet.
+        if self._image_service is None:
+            self._image_service = ImageService(self.settings)
+        dialog = ImageSearchDialog(
+            self._image_service, slide.image_query or slide.title, self
+        )
+        accepted = dialog.exec() == QDialog.DialogCode.Accepted
+        asset, chosen, query = dialog.asset, dialog.chosen, dialog.query
+        dialog.deleteLater()
+        if not accepted or asset is None or chosen is None:
             return
-
-        asset = dialog.asset
         self._push_history(force=True)
-        slide.image_path = str(asset.path)
-        if dialog.query:
-            slide.image_query = dialog.query
-        credit = provider_label(asset.source)
-        if asset.author:
-            credit = f"{asset.author} · {credit}"
-        slide.image_credit = credit
-        # A dia a szolgáltató CDN-jén lévő eredeti URL-t is megjegyzi (hotlink).
-        slide.image_url = asset.url
-        slide.image_source = asset.source
-        slide.image_author = asset.author
-        slide.image_author_url = asset.author_url
-        slide.image_page_url = asset.page_url
+        slide.image_query = query or slide.image_query
+        self._put_image(
+            slide,
+            str(asset.path),
+            url=chosen.download_url,
+            source=chosen.source,
+            author=chosen.author,
+            author_url=chosen.author_url,
+            page_url=chosen.page_url,
+            title=chosen.title,
+            license=chosen.license,
+            license_url=chosen.license_url,
+        )
+        self.status.setText("A kép bekerült a diára, és a gépedre is mentettem.")
 
+    def _choose_image_file(self) -> None:
+        chosen, _selected = QFileDialog.getOpenFileName(
+            self,
+            "Saját kép kiválasztása",
+            "",
+            f"Képek ({' '.join(f'*{suffix}' for suffix in _IMAGE_SUFFIXES)})",
+        )
+        if chosen:
+            self._use_image_file(chosen)
+
+    def _use_image_file(self, path: str) -> None:
+        slide = self._slide
+        if slide is None:
+            return
+        try:
+            asset = ImageService(self.settings, providers=[]).import_file(path)
+        except Exception as exc:  # sérült vagy elérhetetlen fájl
+            QMessageBox.warning(self, "A képet nem tudtam betenni", friendly_error(exc))
+            return
+        self._push_history(force=True)
+        self._put_image(slide, str(asset.path))
+        self.status.setText("A saját képed bekerült a diára.")
+
+    def _put_image(self, slide: Slide, path: str, **source: str) -> None:
+        slide.set_image(path, **source)
         if slide.layout not in (Layout.IMAGE_LEFT, Layout.IMAGE_RIGHT):
             slide.layout = Layout.IMAGE_RIGHT
-            self.layout_picker.set_layout(slide.layout)
+        self._image_changed(slide)
 
+    def _remove_image(self) -> None:
+        """Kép nélkül: a képes típus is megszűnik, így nem marad üres keret a dián."""
+        slide = self._slide
+        framed = slide is not None and slide.layout in (
+            Layout.IMAGE_LEFT,
+            Layout.IMAGE_RIGHT,
+        )
+        if slide is None or not (slide.image_path or slide.image_url or framed):
+            return
+        self._push_history(force=True)
+        slide.set_image()
+        if framed:
+            slide.layout = Layout.CONTENT
+        self._image_changed(slide)
+        self.status.setText("Ez a dia kép nélkül marad.")
+
+    def _image_changed(self, slide: Slide) -> None:
+        self.layout_picker.set_layout(slide.layout)
         self._loading = True
         self.image_edit.setText(slide.image_query)
         self._loading = False
@@ -1443,27 +1518,18 @@ class MainWindow(QMainWindow):
         self._mark_dirty()
         self._refresh_preview()
         self._update_filmstrip_item(self._index)
+        self.outline_page.update_row(self._index, slide)
         self._update_history_buttons()
-        self.status.setText("A kép bekerült a diára, és a gépedre is mentettem.")
 
-    def _remove_image(self) -> None:
-        slide = self._slide
-        if slide is None or not slide.image_path:
-            return
-        self._push_history(force=True)
-        slide.image_path = ""
-        slide.image_credit = ""
-        slide.image_url = ""
-        slide.image_source = ""
-        slide.image_author = ""
-        slide.image_author_url = ""
-        slide.image_page_url = ""
-        self._update_image_thumb(slide)
-        self._mark_dirty()
-        self._refresh_preview()
-        self._update_filmstrip_item(self._index)
-        self._update_history_buttons()
-        self.status.setText("A dia képe eltávolítva.")
+    def dragEnterEvent(self, event) -> None:  # noqa: N802
+        if self._step_index == STEP_EDIT and _dropped_image(event.mimeData()):
+            event.acceptProposedAction()
+
+    def dropEvent(self, event) -> None:  # noqa: N802
+        path = _dropped_image(event.mimeData())
+        if path and self._step_index == STEP_EDIT:
+            event.acceptProposedAction()
+            self._use_image_file(path)
 
     # ------------------------------------------------------------ zoom
 
@@ -1627,6 +1693,7 @@ class MainWindow(QMainWindow):
         if settings is None:
             return
         self.settings = settings
+        self._image_service = None
         try:
             self.settings.save()
         except OSError as exc:

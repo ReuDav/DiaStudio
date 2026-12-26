@@ -307,12 +307,15 @@ class Slide(BaseModel):
     accent: str = ""
     background: str = ""
     image_credit: str = ""
-    # Hotlink: a szolgáltató CDN-jén lévő eredeti kép URL-je (Unsplash-előírás).
+    # Honnan töltöttük le a képet. Megjeleníteni mindig a helyi másolatot kell.
     image_url: str = ""
     image_source: str = ""
     image_author: str = ""
     image_author_url: str = ""
     image_page_url: str = ""
+    image_title: str = ""
+    image_license: str = ""
+    image_license_url: str = ""
     # Miről szóljon a dia: a vázlat rövid leírása, a generáló ebből dolgozik.
     focus: str = ""
     # "" = kész vagy kézi dia, "planned" = csak a vázlatban van meg, "failed" = az AI
@@ -395,6 +398,9 @@ class Slide(BaseModel):
                 data, "image_author_url", "photographer_url", "author_page"
             ),
             "image_page_url": _first(data, "image_page_url", "photo_page", "page_url"),
+            "image_title": data.get("image_title"),
+            "image_license": data.get("image_license"),
+            "image_license_url": data.get("image_license_url"),
             "focus": data.get("focus"),
             "state": data.get("state"),
             "ai_digest": data.get("ai_digest"),
@@ -510,6 +516,9 @@ class Slide(BaseModel):
         "image_author",
         "image_author_url",
         "image_page_url",
+        "image_title",
+        "image_license",
+        "image_license_url",
         "focus",
         "ai_digest",
         mode="before",
@@ -545,6 +554,14 @@ class Slide(BaseModel):
     def hand_edited(self) -> bool:
         """Van-e a dián olyan szöveg, amit a tanár írt vagy javított."""
         return self.has_text and self.ai_digest != self.content_digest()
+
+    def set_image(self, path: str = "", **source: str) -> None:
+        """Új kép (vagy üres úttal kép nélkül); az előző kép forrásadatai törlődnek."""
+        self.image_path = path
+        for name in (
+            "credit url source author author_url page_url title license license_url"
+        ).split():
+            setattr(self, f"image_{name}", source.get(name, ""))
 
     @classmethod
     def from_stored(cls, data: Any) -> "Slide":

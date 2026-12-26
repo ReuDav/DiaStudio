@@ -11,8 +11,8 @@ meglegyen. Az állapotot minden fázis végén frissíteni kell.
 | 2b | A főablak szétbontása viselkedésváltozás nélkül | kész |
 | 3 | Négylépéses felület | kész |
 | 4 | Generálás: vázlat-jóváhagyás, összes dia és egyesével | kész |
-| 5 | Képkeresés Unsplash/Pixabay helyett | folyamatban |
-| 6 | Tesztek, README, végső ellenőrzés | hátravan |
+| 5 | Képkeresés Unsplash/Pixabay helyett | kész |
+| 6 | Tesztek, README, végső ellenőrzés | folyamatban |
 
 ## Korábbi döntések
 

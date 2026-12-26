@@ -1,13 +1,11 @@
-"""Képkeresés több forrásból, nyelvi fallbackkel, gyorsítótárral és placeholderrel."""
+"""Képkeresés több forrásból, tartalékkal; a választott kép helyi mentése."""
 
 from __future__ import annotations
 
 import hashlib
-import json
 import re
 import time
 import unicodedata
-from dataclasses import dataclass, field
 from pathlib import Path
 
 import requests
@@ -19,19 +17,19 @@ from ..utils import slugify
 from .optimizer import ImageAsset, ImageProcessingError, optimize_image, suffix_for
 from .placeholder import create_placeholder
 from .providers import (
+    USER_AGENT,
     ImageProvider,
     ImageResult,
     ProviderError,
-    attributed_url,
     build_providers,
-    provider_label,
 )
 
 MAX_DOWNLOAD_BYTES = 20 * 1024 * 1024
+MAX_FILE_BYTES = 60 * 1024 * 1024
 DOWNLOAD_TIMEOUT = 25
 
 # Egy keresés legfeljebb ennyi kulcsszó-változatot próbál szolgáltatónként.
-# Az Unsplash fejlesztői kulcsa óránként 50 kérést enged, ezért kímélni kell.
+# Az Openverse kulcs nélkül naponta csak néhány keresést enged, ezért kímélni kell.
 MAX_SEARCH_REQUESTS = 2
 SEARCH_CACHE_TTL = 1800.0
 
@@ -144,31 +142,15 @@ _STOPWORDS = {
     "van", "vannak", "lesz", "kell", "lehet", "ez", "azt", "ezt", "nem", "is",
     "the", "and", "of", "for", "with", "about", "into", "from", "that", "this",
 }
-_GENERIC_QUERIES = ("minimal abstract texture", "calm neutral background")
-
-
-@dataclass
-class ImageReport:
-    downloaded: int = 0
-    placeholders: int = 0
-    errors: list[str] = field(default_factory=list)
-
-    @property
-    def summary(self) -> str:
-        parts = [f"{self.downloaded} letöltött kép"]
-        if self.placeholders:
-            parts.append(f"{self.placeholders} placeholder")
-        if self.errors:
-            parts.append(f"{len(self.errors)} kihagyott forrás")
-        return ", ".join(parts)
 
 
 class ImageService:
+    """Egy programfutás alatt egy példány él, hogy a keresések ne ismétlődjenek."""
+
     def __init__(
         self,
         settings: Settings,
         images_dir: Path | str = IMAGES_DIR,
-        placeholders_dir: Path | str = PLACEHOLDERS_DIR,
         providers: list[ImageProvider] | None = None,
         *,
         clock=time.time,
@@ -176,325 +158,126 @@ class ImageService:
     ) -> None:
         self.settings = settings
         self.images_dir = Path(images_dir)
-        self.placeholders_dir = Path(placeholders_dir)
-        self.images_dir.mkdir(parents=True, exist_ok=True)
-        self.placeholders_dir.mkdir(parents=True, exist_ok=True)
         self.providers = providers if providers is not None else build_providers(settings)
-        self.report = ImageReport()
-        self.max_search_requests = MAX_SEARCH_REQUESTS
+        # Az utolsó keresés hibái forrásonként; találat mellett is lehet.
+        self.errors: list[str] = []
         self._clock = clock
         self._cache_ttl = cache_ttl
         self._cache: dict[tuple, tuple[float, list[ImageResult]]] = {}
-        self._api_calls = 0
-
-    # ---------- nyilvános API ----------
-
-    def attach_images(self, deck: Deck, theme: Theme, only_missing: bool = True) -> Deck:
-        for slide in deck.slides:
-            needs_image = slide.layout in (Layout.IMAGE_LEFT, Layout.IMAGE_RIGHT)
-            if not (needs_image or slide.image_query):
-                continue
-            if only_missing and slide.image_path and Path(slide.image_path).is_file():
-                continue
-            query = slide.image_query or slide.title
-            asset = self.find_image(query, theme)
-            slide.image_path = str(asset.path)
-            if not slide.image_query:
-                slide.image_query = query
-        return deck
-
-    def find_image(self, query: str, theme: Theme) -> ImageAsset:
-        """Egy kép a diára: legfeljebb 2 API-kérés, utána helyi placeholder."""
-        query = (query or "").strip()
-        cache_path = self._cache_path(query, theme)
-        if cache_path.is_file():
-            return ImageAsset(path=cache_path, width=0, height=0, source="cache")
-
-        if not self.providers:
-            asset = self._placeholder(query, theme)
-            self.report.placeholders += 1
-            self.report.errors.append(
-                "Nincs beállított kép API-kulcs – helyi placeholder készült."
-            )
-            return asset
-
-        for variant in self.planned_variants(query, self.max_search_requests):
-            for provider in self.providers:
-                try:
-                    results = self._provider_search(provider, variant, 6, "landscape")
-                except ProviderError as exc:
-                    if str(exc) not in self.report.errors:
-                        self.report.errors.append(str(exc))
-                    continue
-                for result in results:
-                    asset = self._try_download(result, cache_path)
-                    if asset:
-                        self.report.downloaded += 1
-                        self.record_credit(asset, query, variant)
-                        provider.notify_download(result)
-                        return asset
-
-        asset = self._placeholder(query, theme)
-        self.report.placeholders += 1
-        return asset
-
-    # ---------- kereső (stock kép tallózó) ----------
-
-    @property
-    def has_providers(self) -> bool:
-        return bool(self.providers)
 
     @property
     def provider_labels(self) -> list[str]:
         return [provider.label for provider in self.providers]
 
-    @property
-    def remaining_requests(self) -> int | None:
-        """A legszűkebb óránkénti kéréskeret maradéka (pl. Unsplash: 50)."""
-        values = [
-            value
-            for value in (getattr(p, "remaining", None) for p in self.providers)
-            if isinstance(value, int)
-        ]
-        return min(values) if values else None
+    def search(
+        self, query: str, orientation: str = "any", per_page: int = 12
+    ) -> list[ImageResult]:
+        """Találatok sorban a forrásokból; a következő csak akkor kell, ha kevés a kép.
 
-    def quota_label(self) -> str:
-        remaining = self.remaining_requests
-        if remaining is None:
-            return ""
-        return f"{remaining} kérés maradt ebben az órában"
-
-    def planned_variants(self, query: str, limit: int | None = None) -> list[str]:
-        """A kereséshez ténylegesen elküldött kulcsszó-változatok (generikus nélkül)."""
-        limit = self.max_search_requests if limit is None else max(1, int(limit))
-        variants: list[str] = []
-        for variant in self.build_query_variants(query):
-            if variant in _GENERIC_QUERIES:
-                continue
-            if any(variant.lower() == known.lower() for known in variants):
-                continue
-            variants.append(variant)
-            if len(variants) >= limit:
-                break
-        return variants
+        Ha egyik forrás sem válaszolt, `ProviderError`; ha csak nincs találat, üres lista.
+        """
+        self.errors = []
+        answered = False
+        results: dict[str, ImageResult] = {}
+        for variant in self.build_query_variants(query)[:MAX_SEARCH_REQUESTS]:
+            for provider in self.providers:
+                try:
+                    batch = self._provider_search(provider, variant, per_page, orientation)
+                except ProviderError as exc:
+                    if str(exc) not in self.errors:
+                        self.errors.append(str(exc))
+                    continue
+                answered = True
+                for result in batch:
+                    results.setdefault(result.download_url, result)
+                if len(results) >= per_page // 2:
+                    return list(results.values())[:per_page]
+        if not answered and self.errors:
+            raise ProviderError(" ".join(self.errors))
+        return list(results.values())
 
     def _provider_search(
         self, provider: ImageProvider, variant: str, per_page: int, orientation: str
     ) -> list[ImageResult]:
-        """Gyorsítótárazott szolgáltatói keresés (a találatok 30 percig élnek)."""
-        key = (
-            provider.name,
-            variant.strip().lower(),
-            int(per_page),
-            (orientation or "any").lower(),
-        )
+        """Gyorsítótárazott keresés (a találatok 30 percig élnek)."""
+        key = (provider.name, variant.strip().lower(), per_page, orientation)
         now = self._clock()
         cached = self._cache.get(key)
         if cached is not None and cached[0] > now:
             return cached[1]
         batch = provider.search(variant, per_page=per_page, orientation=orientation)
-        self._api_calls += 1
         self._cache[key] = (now + self._cache_ttl, batch)
         return batch
 
-    def search(
-        self, query: str, orientation: str = "any", per_page: int = 12
-    ) -> list[ImageResult]:
-        """Vízjelmentes találatok több forrásból, kulcsszó-változatokkal.
-
-        Találatok híján üres listát ad vissza; a szolgáltatói hibák a
-        `report.errors` listában olvashatók.
-        """
-        if not self.providers:
-            raise ProviderError(
-                "Nincs beállított kép API-kulcs. Add meg a Pexels, Unsplash "
-                "vagy Pixabay kulcsot a Beállításokban."
-            )
-        self.report = ImageReport()
-        self._api_calls = 0
-        per_page = max(4, min(30, int(per_page)))
-        budget = self.max_search_requests * max(1, len(self.providers))
-        results: list[ImageResult] = []
-        seen: set[str] = set()
-        for variant in self.planned_variants(query, self.max_search_requests):
-            if self._api_calls >= budget:
-                break
-            for provider in self.providers:
-                if self._api_calls >= budget:
-                    break
-                try:
-                    batch = self._provider_search(
-                        provider, variant, per_page, orientation
-                    )
-                except ProviderError as exc:
-                    message = str(exc)
-                    if message not in self.report.errors:
-                        self.report.errors.append(message)
-                    continue
-                for result in batch:
-                    if result.download_url in seen:
-                        continue
-                    seen.add(result.download_url)
-                    results.append(result)
-            # Ha az első változat már elég találatot adott, nem költünk több kérést.
-            if len(results) >= per_page // 2:
-                break
-        return results
-
     def import_result(self, result: ImageResult, query: str) -> ImageAsset:
-        """Kiválasztott találat letöltése, optimalizálása és helyi cache-elése."""
-        destination = self._stock_path(result, query)
-        asset = self._try_download(result, destination)
-        if asset is None:
-            raise ProviderError(
-                "A kiválasztott kép letöltése nem sikerült. Próbálj másikat."
-            )
-        self.report.downloaded += 1
-        self.record_credit(asset, query, query)
-        provider = next(
-            (p for p in self.providers if p.name == result.source), None
-        )
-        if provider is not None:
-            provider.notify_download(result)
-        return asset
-
-    def _stock_path(self, result: ImageResult, query: str) -> Path:
+        """A kiválasztott kép letöltése és mentése; utána internet nélkül is megvan."""
         digest = hashlib.sha1(result.download_url.encode("utf-8")).hexdigest()[:10]
-        name = slugify(query or result.source) or "stock"
-        return self.images_dir / (
-            f"stock-{name}-{digest}{suffix_for(self.settings.image_format)}"
-        )
+        return self._save(self._download(result.download_url), query or result.source, digest)
+
+    def import_file(self, path: Path | str) -> ImageAsset:
+        """Saját kép a gépről: átméretezett másolat, az eredeti fájl érintetlen marad."""
+        path = Path(path)
+        if path.stat().st_size > MAX_FILE_BYTES:
+            raise ImageProcessingError("Ez a képfájl túl nagy. Válassz 60 MB-nál kisebbet.")
+        data = path.read_bytes()
+        return self._save(data, path.stem, hashlib.sha1(data).hexdigest()[:10])
 
     @staticmethod
     def build_query_variants(query: str) -> list[str]:
-        """Eredeti → egyszerűsített → angol → általános kifejezés."""
-        base = re.sub(r"\s+", " ", (query or "").strip())
-        if not base:
-            return list(_GENERIC_QUERIES)
-
-        tokens = [t for t in re.split(r"[\s,;:/]+", base) if t]
-        meaningful = [t for t in tokens if _fold(t) not in _STOPWORDS] or tokens
-        simplified = " ".join(meaningful[:3])
-
-        translated_tokens: list[str] = []
-        for token in meaningful[:4]:
-            key = _fold(token)
-            translated_tokens.append(HU_EN.get(key, token))
-        translated = " ".join(translated_tokens[:4])
-
+        """A beírt kifejezés, majd angolra fordítva vagy egyszerűsítve."""
+        base = re.sub(r"[\s_,;]+", " ", query or "").strip()
+        tokens = [token for token in re.split(r"[\s,;:/]+", base) if token]
+        meaningful = [token for token in tokens if _fold(token) not in _STOPWORDS] or tokens
+        translated = [HU_EN.get(token.lower()) or HU_EN.get(_fold(token)) for token in meaningful]
+        candidates = [base, " ".join(meaningful[:3])]
+        if any(translated):
+            # Magyar szóra az angol megfelelő ad találatot, ezért az megy előre.
+            words = [new or old for new, old in zip(translated, meaningful)]
+            candidates.insert(0, " ".join(words[:4]))
         variants: list[str] = []
-        for candidate in (base, simplified, translated, _ascii(simplified), _ascii(translated)):
-            candidate = candidate.strip()
-            if candidate and candidate.lower() not in (v.lower() for v in variants):
+        for candidate in candidates:
+            if candidate and candidate.lower() not in (known.lower() for known in variants):
                 variants.append(candidate)
-        variants.extend(_GENERIC_QUERIES)
         return variants
 
     # ---------- belső ----------
 
-    def _cache_path(self, query: str, theme: Theme) -> Path:
-        digest = hashlib.sha1(
-            f"{query.strip().lower()}|{theme.key}|{self.settings.image_max_width}"
-            f"x{self.settings.image_max_height}|{self.settings.image_format}".encode("utf-8")
-        ).hexdigest()[:16]
-        name = slugify(query) or "kep"
-        return self.images_dir / f"{name}-{digest}{suffix_for(self.settings.image_format)}"
+    def _save(self, data: bytes, name: str, digest: str) -> ImageAsset:
+        stem = slugify(name, fallback="kep", max_length=48)
+        suffix = suffix_for(self.settings.image_format)
+        return optimize_image(
+            data,
+            self.images_dir / f"{stem}-{digest}{suffix}",
+            max_width=self.settings.image_max_width,
+            max_height=self.settings.image_max_height,
+            quality=self.settings.image_quality,
+            image_format=self.settings.image_format,
+        )
 
-    def _try_download(self, result: ImageResult, destination: Path) -> ImageAsset | None:
-        response: requests.Response | None = None
+    @staticmethod
+    def _download(url: str) -> bytes:
+        failed = "A kiválasztott képet nem sikerült letölteni. Válassz másikat."
         try:
-            response = requests.get(
-                result.download_url,
+            with requests.get(
+                url,
                 timeout=DOWNLOAD_TIMEOUT,
-                headers={"User-Agent": "DiaStudio/1.0"},
+                headers={"User-Agent": USER_AGENT},
                 stream=True,
-            )
-            if response.status_code >= 400:
-                self.report.errors.append(f"{result.source}: HTTP {response.status_code}")
-                return None
-            content_type = response.headers.get("Content-Type", "")
-            if content_type and not content_type.startswith("image/"):
-                self.report.errors.append(f"{result.source}: nem kép tartalom ({content_type})")
-                return None
-
-            chunks: list[bytes] = []
-            size = 0
-            for chunk in response.iter_content(64 * 1024):
-                if not chunk:
-                    continue
-                size += len(chunk)
-                if size > MAX_DOWNLOAD_BYTES:
-                    self.report.errors.append(f"{result.source}: a kép túl nagy")
-                    return None
-                chunks.append(chunk)
-            if size < 1024:
-                return None
-            data = b"".join(chunks)
+            ) as response:
+                kind = response.headers.get("Content-Type", "image/")
+                if response.status_code >= 400 or not kind.startswith("image/"):
+                    raise ProviderError(failed)
+                data = bytearray()
+                for chunk in response.iter_content(64 * 1024):
+                    data += chunk
+                    if len(data) > MAX_DOWNLOAD_BYTES:
+                        raise ProviderError("Ez a kép túl nagy. Válassz másikat.")
+                return bytes(data)
         except requests.RequestException as exc:
-            self.report.errors.append(f"{result.source}: letöltési hiba ({exc.__class__.__name__})")
-            return None
-        finally:
-            if response is not None:
-                response.close()
-
-        try:
-            asset = optimize_image(
-                data,
-                destination,
-                max_width=self.settings.image_max_width,
-                max_height=self.settings.image_max_height,
-                quality=self.settings.image_quality,
-                image_format=self.settings.image_format,
-            )
-        except ImageProcessingError as exc:
-            self.report.errors.append(str(exc))
-            return None
-
-        asset.source = result.source
-        asset.author = result.author
-        asset.page_url = result.page_url
-        asset.url = result.download_url
-        asset.author_url = result.author_url
-        return asset
-
-    def _placeholder(self, query: str, theme: Theme) -> ImageAsset:
-        destination = self.placeholders_dir / _placeholder_name(query, theme)
-        return create_placeholder(
-            destination,
-            theme,
-            label=query or "Dia illusztráció",
-            width=min(1600, self.settings.image_max_width * 2),
-            height=min(900, self.settings.image_max_height * 2),
-        )
-
-    def record_credit(self, asset: ImageAsset, query: str, variant: str) -> None:
-        credits_path = self.images_dir / "credits.json"
-        entries: list[dict] = []
-        if credits_path.is_file():
-            try:
-                entries = json.loads(credits_path.read_text(encoding="utf-8"))
-                if not isinstance(entries, list):
-                    entries = []
-            except (ValueError, OSError):
-                entries = []
-        entries.append(
-            {
-                "file": asset.path.name,
-                "query": query,
-                "search_term": variant,
-                "source": asset.source,
-                "author": asset.author,
-                "page": asset.page_url,
-                "hotlink": asset.url,
-                "photographer_url": attributed_url(asset.author_url),
-            }
-        )
-        try:
-            credits_path.write_text(
-                json.dumps(entries[-500:], ensure_ascii=False, indent=2), encoding="utf-8"
-            )
-        except OSError:
-            pass
+            raise ProviderError(
+                "A kép letöltése megszakadt. Ellenőrizd az internetkapcsolatot, "
+                "és próbáld újra."
+            ) from exc
 
 
 def _placeholder_name(label: str, theme: Theme) -> str:
@@ -507,11 +290,6 @@ def _fold(text: str) -> str:
     return "".join(
         ch for ch in unicodedata.normalize("NFKD", text.lower()) if not unicodedata.combining(ch)
     )
-
-
-def _ascii(text: str) -> str:
-    folded = _fold(text)
-    return re.sub(r"[^a-z0-9 ]+", " ", folded).strip()
 
 
 def ensure_placeholders(
@@ -529,10 +307,10 @@ def ensure_placeholders(
             continue
         if slide.image_path and Path(slide.image_path).is_file() and not force:
             continue
-        destination = directory / _placeholder_name(slide.image_query or slide.title, theme)
+        destination = directory / _placeholder_name(slide.title, theme)
         try:
             asset = create_placeholder(
-                destination, theme, label=slide.image_query or slide.title
+                destination, theme, label=slide.title
             )
         except OSError:
             continue
@@ -541,4 +319,4 @@ def ensure_placeholders(
     return created
 
 
-__all__ = ["HU_EN", "ImageReport", "ImageService", "ensure_placeholders", "provider_label"]
+__all__ = ["HU_EN", "ImageService", "ensure_placeholders"]

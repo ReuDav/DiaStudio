@@ -23,11 +23,6 @@ class ImageAsset:
     path: Path
     width: int
     height: int
-    source: str = ""
-    author: str = ""
-    page_url: str = ""
-    url: str = ""
-    author_url: str = ""
     is_placeholder: bool = False
 
 
@@ -67,7 +62,7 @@ def optimize_image(
         else:
             image = Image.open(source)
         image.load()
-    except (UnidentifiedImageError, OSError) as exc:
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as exc:
         raise ImageProcessingError("Ezt a képet nem tudom megnyitni: sérült, vagy nem képfájl. Válassz másikat.") from exc
 
     try:

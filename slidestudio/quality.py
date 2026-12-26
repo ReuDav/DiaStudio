@@ -8,6 +8,7 @@ adatokra épülnek (nincs új mező), így a projektformátum változatlan.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 
 from .exporters.common import slide_minutes
 from .models import Deck, Layout, Slide
@@ -67,8 +68,7 @@ def check_deck(deck: Deck) -> list[Issue]:
             )
         if (
             slide.layout in _CONTENT_LAYOUTS
-            and not slide.image_path.strip()
-            and not slide.image_url.strip()
+            and not (slide.image_path and Path(slide.image_path).is_file())
         ):
             issues.append(
                 Issue(

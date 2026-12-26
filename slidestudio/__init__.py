@@ -4,7 +4,7 @@ Modulok:
     models/     Pydantic adatmodellek (Deck, Slide)
     llm/        Ollama kliens, JSON-javító parser, diasor-generátor
     templates/  minimál témák (színek, tipográfia)
-    images/     Pexels/Unsplash/Pixabay keresés, Pillow optimalizálás, placeholder
+    images/     Openverse/Wikimedia/Pexels keresés, Pillow optimalizálás, placeholder
     exporters/  PPTX, HTML, PDF exportálók
     ui/         PySide6 felület
 """

@@ -15,12 +15,14 @@ _SECONDS_BASE = 300
 _SECONDS_PER_SLIDE = 180
 _MIN_CONTEXT = 4096
 
-# Mért másodperc / dia (leggyorsabb, leglassabb futás) – csak tájékoztatáshoz.
-_MEASURED_PACE: tuple[tuple[str, int, int], ...] = (
-    ("gemma3:12b", 44, 83),
-    ("llama3.1", 21, 58),
-    ("qwen2.5", 24, 43),
-    ("openeurollm", 33, 90),
+# Másodperc / dia, videokártya nélkül – csak tájékoztatáshoz. A qwen2.5:14b mért érték,
+# a többi a teljes diasort egyben kérő korábbi mérések diánkénti kérésre átszámolva.
+_PACE: tuple[tuple[str, int, int], ...] = (
+    ("gemma3:12b", 100, 200),
+    ("qwen2.5:14b", 130, 200),
+    ("llama3.1", 50, 140),
+    ("qwen2.5", 55, 105),
+    ("openeurollm", 80, 215),
 )
 
 
@@ -48,7 +50,7 @@ def expected_duration_text(model: str, slide_count: int) -> str:
     """Tájékoztató a generálás előtt, hogy a várakozás ne tűnjön lefagyásnak."""
     count = max(1, int(slide_count))
     name = (model or "").lower()
-    for marker, fast, slow in _MEASURED_PACE:
+    for marker, fast, slow in _PACE:
         if marker in name:
             low = max(1, round(fast * count / 60))
             high = max(low + 1, math.ceil(slow * count / 60))

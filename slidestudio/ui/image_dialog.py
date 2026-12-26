@@ -1,8 +1,8 @@
-"""Vízjelmentes stock képkereső: találati rács, tájolás-szűrő, egy kattintásos beillesztés."""
+"""Képkereső ablak: találatok bélyegképpel; a képet mindig a tanár választja ki."""
 
 from __future__ import annotations
 
-from PySide6.QtCore import QSize, Qt, QThread, QUrl, Signal
+from PySide6.QtCore import QSize, Qt, QThread, QTimer, QUrl, Signal
 from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 from PySide6.QtWidgets import (
@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..errors import friendly_error
+from ..images.providers import USER_AGENT
 from ..images import (
     ImageAsset,
     ImageResult,
@@ -98,6 +99,7 @@ class ImageSearchDialog(QDialog):
         super().__init__(parent)
         self.service = service
         self.asset: ImageAsset | None = None
+        self.chosen: ImageResult | None = None
         self.query = ""
         self._search_worker: _SearchWorker | None = None
         self._import_worker: _ImportWorker | None = None
@@ -114,15 +116,14 @@ class ImageSearchDialog(QDialog):
         root.setContentsMargins(22, 18, 22, 18)
         root.setSpacing(10)
 
-        heading = QLabel("Vízjelmentes stock fotó")
+        heading = QLabel("Kép keresése az interneten")
         heading.setObjectName("H1")
         root.addWidget(heading)
 
-        providers = ", ".join(self.service.provider_labels) or "nincs beállított forrás"
         hint = QLabel(
-            f"Elérhető források: {providers}. Csak licencelt, vízjel nélküli fotók; "
-            "a kép a szolgáltató CDN-jéről töltődik be, a fotóst és a forrást "
-            "linkelve jelöljük."
+            f"Itt keresek: {', '.join(self.service.provider_labels)}. Csak szabadon "
+            "használható képek jelennek meg. A választott képet a gépedre mentem, a "
+            "forrását pedig az exportált diasor végére írom."
         )
         hint.setObjectName("Muted")
         hint.setWordWrap(True)
@@ -131,7 +132,7 @@ class ImageSearchDialog(QDialog):
         search_row = QHBoxLayout()
         search_row.setSpacing(8)
         self.query_edit = QLineEdit(initial_query)
-        self.query_edit.setPlaceholderText("Angol kulcsszó, pl. classroom students")
+        self.query_edit.setPlaceholderText("Angolul írd be, például: green leaf")
         self.query_edit.returnPressed.connect(self._start_search)
         search_row.addWidget(self.query_edit, 1)
 
@@ -155,11 +156,6 @@ class ImageSearchDialog(QDialog):
         self.status.setObjectName("Muted")
         self.status.setWordWrap(True)
         root.addWidget(self.status)
-
-        self.variants_label = QLabel("")
-        self.variants_label.setObjectName("Hint")
-        self.variants_label.setWordWrap(True)
-        root.addWidget(self.variants_label)
 
         self.results = QListWidget()
         self.results.setObjectName("Results")
@@ -200,18 +196,8 @@ class ImageSearchDialog(QDialog):
         buttons.addWidget(self.insert_button)
         root.addLayout(buttons)
 
-        if not self.service.has_providers:
-            self.search_button.setEnabled(False)
-            self.query_edit.setEnabled(False)
-            self.status.setObjectName("Error")
-            self.status.setText(
-                "Nincs beállított kép API-kulcs. Nyisd meg a Beállításokat, és add meg "
-                "a Pexels, Unsplash vagy Pixabay kulcsot – utána itt kereshetsz."
-            )
-        elif initial_query.strip():
+        if initial_query.strip():
             self.status.setText("Keresés…")
-            from PySide6.QtCore import QTimer
-
             QTimer.singleShot(120, self._start_search)
 
     # ---------- keresés ----------
@@ -225,13 +211,8 @@ class ImageSearchDialog(QDialog):
             self.status.setText("Adj meg egy kulcsszót a kereséshez.")
             self.query_edit.setFocus()
             return
-        if not self.service.has_providers:
-            return
-
         self.status.setObjectName("Muted")
         self.status.setText(f"Keresés: „{query}”…")
-        variants = self.service.planned_variants(query)
-        self.variants_label.setText("Keresési változatok: " + " · ".join(variants))
         self.search_button.setEnabled(False)
         self.insert_button.setEnabled(False)
         self.results.clear()
@@ -258,26 +239,19 @@ class ImageSearchDialog(QDialog):
             item.setTextAlignment(
                 Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop
             )
-            item.setToolTip(result.label or result.author or "Stock fotó")
+            item.setToolTip(result.title or result.author)
             self.results.addItem(item)
 
         self._load_thumbnails(results)
-        errors = self.service.report.errors
-        if results:
-            self.status.setObjectName("Muted")
-            quota = self.service.quota_label()
-            suffix = f" · {quota}" if quota else ""
-            self.status.setText(f"{len(results)} vízjelmentes találat.{suffix}")
-        elif errors:
-            self.status.setObjectName("Error")
-            self.status.setText(errors[0])
-        else:
-            self.status.setObjectName("Muted")
-            self.status.setText(
-                "Nincs találat. Próbálj egyszerűbb angol kulcsszót vagy más tájolást."
-            )
-        if self.results.count():
-            self.results.setCurrentRow(0)
+        self.status.setObjectName("Muted")
+        # Nincs előre kijelölt kép: a tanár dönt.
+        text = (
+            f"{len(results)} kép közül választhatsz. Kattints arra, amelyik kell."
+            if results
+            else f"Erre nincs találat: „{self.query_edit.text().strip()}”. Írj egyszerűbb "
+            "angol szót (például: leaf), vagy zárd be az ablakot, és tegyél be saját képet."
+        )
+        self.status.setText(" ".join([text, *self.service.errors]))
 
     def _on_search_failed(self, message: str) -> None:
         self.status.setObjectName("Error")
@@ -285,7 +259,7 @@ class ImageSearchDialog(QDialog):
 
     def _on_search_finished(self) -> None:
         self._search_worker = None
-        self.search_button.setEnabled(self.service.has_providers)
+        self.search_button.setEnabled(True)
         self._maybe_close()
 
     # ---------- miniatűrök ----------
@@ -297,7 +271,7 @@ class ImageSearchDialog(QDialog):
                 continue
             request = QNetworkRequest(QUrl(url))
             request.setHeader(
-                QNetworkRequest.KnownHeaders.UserAgentHeader, "DiaStudio/1.0"
+                QNetworkRequest.KnownHeaders.UserAgentHeader, USER_AGENT
             )
             reply = self._network.get(request)
             self._replies.append(reply)
@@ -343,17 +317,16 @@ class ImageSearchDialog(QDialog):
         result = current.data(Qt.ItemDataRole.UserRole)
         if not isinstance(result, ImageResult):
             return
-        author = result.author or "ismeretlen szerző"
-        dimensions = (
-            f"{result.width}×{result.height}" if result.width and result.height else "méret nélkül"
-        )
+        size = f"{result.width}×{result.height} képpont" if result.width else ""
         self.credit.setText(
             attribution_html(
-                author,
+                result.author,
                 result.source,
                 author_url=result.author_url,
                 page_url=result.page_url,
-                suffix=f"{dimensions} · vízjelmentes",
+                license_name=result.license,
+                license_url=result.license_url,
+                suffix=size,
             )
         )
 
@@ -367,13 +340,14 @@ class ImageSearchDialog(QDialog):
         if not isinstance(result, ImageResult):
             return
         query = self.query_edit.text().strip()
-        self._set_busy(True, "A kiválasztott kép letöltése és optimalizálása…")
+        self._set_busy(True, "A kép letöltése…")
 
         worker = _ImportWorker(self.service, result, query, self)
         worker.succeeded.connect(self._on_imported)
         worker.failed.connect(self._on_import_failed)
         worker.finished.connect(self._on_import_finished)
         worker.finished.connect(worker.deleteLater)
+        self.chosen = result
         self._import_worker = worker
         worker.start()
 
@@ -383,7 +357,7 @@ class ImageSearchDialog(QDialog):
         self.asset = asset
         self.query = self.query_edit.text().strip()
         self.status.setObjectName("Muted")
-        self.status.setText(f"Kép letöltve: {asset.path.name}")
+        self.status.setText("A kép letöltve.")
 
     def _on_import_failed(self, message: str) -> None:
         self._set_busy(False, "")
@@ -400,8 +374,8 @@ class ImageSearchDialog(QDialog):
         self._maybe_close()
 
     def _set_busy(self, busy: bool, message: str) -> None:
-        self.search_button.setEnabled(not busy and self.service.has_providers)
-        self.query_edit.setEnabled(not busy and self.service.has_providers)
+        self.search_button.setEnabled(not busy)
+        self.query_edit.setEnabled(not busy)
         self.orientation_combo.setEnabled(not busy)
         self.insert_button.setEnabled(not busy and self.results.currentItem() is not None)
         if message:
@@ -426,7 +400,7 @@ class ImageSearchDialog(QDialog):
         if self._workers_running():
             self._close_pending = True
             self.status.setObjectName("Muted")
-            self.status.setText("A folyamat befejezésére vár…")
+            self.status.setText("Egy pillanat, befejezem a letöltést…")
             return
         self._abort_thumbs()
         super().reject()
@@ -435,7 +409,7 @@ class ImageSearchDialog(QDialog):
         if self._workers_running():
             self._close_pending = True
             self.status.setObjectName("Muted")
-            self.status.setText("A folyamat befejezésére vár…")
+            self.status.setText("Egy pillanat, befejezem a letöltést…")
             event.ignore()
             return
         self._abort_thumbs()

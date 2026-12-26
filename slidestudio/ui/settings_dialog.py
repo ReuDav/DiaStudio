@@ -1,4 +1,4 @@
-"""Beállítások ablak: API-kulcsok, képméretek, Ollama – külön a főképernyőtől."""
+"""Beállítások ablak: AI, képkeresés, képméretek, megjelenés."""
 
 from __future__ import annotations
 
@@ -149,25 +149,24 @@ class SettingsDialog(QDialog):
         return group
 
     def _keys_group(self) -> QGroupBox:
-        group = QGroupBox("Képszolgáltatások")
+        group = QGroupBox("Képkeresés")
         form = QFormLayout(group)
         form.setHorizontalSpacing(16)
         form.setVerticalSpacing(8)
 
-        self.pexels_edit = self._secret_edit(self._settings.pexels_api_key, "Pexels API-kulcs")
-        self.unsplash_edit = self._secret_edit(
-            self._settings.unsplash_access_key, "Unsplash Access Key"
+        hint = QLabel(
+            "Az Openverse és a Wikimedia Commons beállítás nélkül működik. "
+            "Ha saját, ingyenes Pexels-kulcsod van, abban is keresek."
         )
-        self.pixabay_edit = self._secret_edit(self._settings.pixabay_api_key, "Pixabay API-kulcs")
-
-        hint = QLabel("Bármelyik kulcs elég; a sorrend Pexels → Unsplash → Pixabay.")
         hint.setObjectName("Muted")
         hint.setWordWrap(True)
+        self.pexels_edit = self._secret_edit(self._settings.pexels_api_key, "nem kötelező")
+        link = QLabel('<a href="https://www.pexels.com/api/">Ingyenes kulcs igénylése</a>')
+        link.setOpenExternalLinks(True)
 
-        form.addRow("Pexels", self.pexels_edit)
-        form.addRow("Unsplash", self.unsplash_edit)
-        form.addRow("Pixabay", self.pixabay_edit)
-        form.addRow("", hint)
+        form.addRow(hint)
+        form.addRow("Pexels-kulcs", self.pexels_edit)
+        form.addRow("", link)
         return group
 
     def _image_group(self) -> QGroupBox:
@@ -282,10 +281,6 @@ class SettingsDialog(QDialog):
             ollama_model=self.model_edit.text().strip(),
             ollama_timeout=self.timeout_spin.value(),
             pexels_api_key=self.pexels_edit.text().strip(),
-            unsplash_access_key=self.unsplash_edit.text().strip(),
-            pixabay_api_key=self.pixabay_edit.text().strip(),
-            unsplash_hourly_limit=self._settings.unsplash_hourly_limit,
-            image_provider_order=self._settings.image_provider_order,
             image_max_width=self.width_spin.value(),
             image_max_height=self.height_spin.value(),
             image_quality=self.quality_slider.value(),

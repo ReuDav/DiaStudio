@@ -7,9 +7,10 @@ Böngészőben nyílnak a diák, nyílbillentyűkkel/space-szel lapozhatók,
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
-from ..images.providers import attributed_url, provider_label
+from ..credits import with_credits
 from .. import slide_plan as sp
 from ..models import Deck, Layout, Slide
 from ..slide_plan import Block, plan_slide
@@ -189,17 +190,7 @@ figure {{
   border-radius: 3px;
 }}
 figure img {{ width: 100%; height: 100%; object-fit: cover; display: block; }}
-.photo-credit {{
-  position: absolute;
-  left: clamp(18px, 4vw, 48px);
-  bottom: clamp(14px, 2.4vw, 26px);
-  margin: 0;
-  max-width: 70%;
-  font-size: clamp(9px, .85vw, 11px);
-  letter-spacing: .02em;
-  color: var(--muted);
-}}
-.photo-credit a {{ color: inherit; text-decoration: none; border-bottom: 1px solid currentColor; }}
+.bullets a {{ color: inherit; overflow-wrap: anywhere; }}
 .image-grid .bullets li {{ font-size: clamp(14px, 1.3vw, 17px); }}
 .layout-quote blockquote {{ margin: 0; max-width: 36ch; }}
 .layout-quote .mark {{ color: var(--accent); font-size: clamp(40px, 5vw, 60px); line-height: .6; margin-bottom: 12px; }}
@@ -357,8 +348,22 @@ def _slide_style(slide: Slide, theme: Theme) -> str:
 _BIG_TITLE = (Layout.TITLE, Layout.SECTION, Layout.CLOSING)
 
 
+_URL = re.compile(r"https?://[^\s<>\"]+[^\s<>\".,;:!?)]")
+
+
+def _linked(text: str) -> str:
+    """Védett szöveg, benne kattintható webcímekkel."""
+    parts: list[str] = []
+    end = 0
+    for match in _URL.finditer(text):
+        url = escape(match.group())
+        parts += [escape(text[end : match.start()]), f'<a href="{url}">{url}</a>']
+        end = match.end()
+    return "".join(parts) + escape(text[end:])
+
+
 def _bullet_list(items: tuple[str, ...]) -> str:
-    lines = "".join(f"<li>{escape(item)}</li>" for item in items)
+    lines = "".join(f"<li>{_linked(item)}</li>" for item in items)
     return f'<ul class="bullets">{lines}</ul>'
 
 
@@ -410,47 +415,20 @@ def _render_body(deck: Deck, slide: Slide, index: int) -> str:
     if sp.IMAGE in plan.roles:
         return (
             f'<div class="image-grid"><div>{body}</div>{_figure(slide)}</div>'
-            f"{_photo_caption(slide)}"
         )
     return body
 
 
 def _figure(slide: Slide) -> str:
-    # Unsplash-előírás: a fotót a szolgáltató CDN-jéről kell beilleszteni
-    # (hotlink); a helyi, optimalizált másolat csak tartalék, ha nincs URL.
-    source_url = (slide.image_url or "").strip()
-    image = escape(source_url) if source_url else image_data_uri(slide.image_path)
+    # Mindig a helyi, beágyazott kép: a kész fájl internet nélkül is teljes.
+    image = image_data_uri(slide.image_path)
     if not image:
         return '<figure aria-hidden="true"></figure>'
     fit_class = "fit-contain" if str(slide.image_fit) == "contain" else "fit-cover"
     return (
         f'<figure class="{fit_class}"><img src="{image}" '
-        f'alt="{escape(slide.image_query or slide.title)}"></figure>'
+        f'alt="{escape(slide.image_title or slide.title)}"></figure>'
     )
-
-
-def _photo_caption(slide: Slide) -> str:
-    """Linkelt fotó-attribúció a dia alján (fotós + forrás, utm linkekkel)."""
-    author = (slide.image_author or "").strip()
-    source = (slide.image_source or "").strip().lower()
-    if not author and not source and not slide.image_page_url:
-        return ""
-    name = escape(author) if author else "Unknown photographer"
-    profile = attributed_url(slide.image_author_url) if slide.image_author_url else ""
-    name_html = f'<a href="{escape(profile)}">{name}</a>' if profile else name
-    if source == "unsplash":
-        home = escape(attributed_url("https://unsplash.com/"))
-        credit = f'Photo by {name_html} on <a href="{home}">Unsplash</a>'
-    else:
-        label = provider_label(source) if source else ""
-        page = (slide.image_page_url or "").strip()
-        label_html = (
-            f'<a href="{escape(page)}">{escape(label)}</a>'
-            if label and page
-            else escape(label)
-        )
-        credit = f"Photo by {name_html}" + (f" on {label_html}" if label_html else "")
-    return f'<p class="photo-credit">{credit}</p>'
 
 
 def export_html(
@@ -464,7 +442,7 @@ def export_html(
     if destination.suffix.lower() not in (".html", ".htm"):
         destination = destination.with_suffix(".html")
     destination.parent.mkdir(parents=True, exist_ok=True)
-    document = build_document(deck, theme, print_mode=print_mode)
+    document = build_document(with_credits(deck), theme, print_mode=print_mode)
     destination.write_text(document, encoding="utf-8")
     return ExportResult(path=destination, engine="html")
 

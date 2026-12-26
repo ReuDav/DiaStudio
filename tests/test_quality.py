@@ -45,7 +45,8 @@ def test_ures_dia_es_kep_nelkuli_kepelrendezes():
     assert "kép" in issues[1].message
 
 
-def test_kep_nelkul_nincs_figyelmeztetes():
+def test_csak_interneten_levo_kep_hianyzonak_szamit():
+    """Az export már nem tölt le semmit, ezért a puszta internetcím nem elég."""
     deck = Deck(
         title="T",
         slides=[
@@ -59,7 +60,7 @@ def test_kep_nelkul_nincs_figyelmeztetes():
         ],
     )
 
-    assert check_deck(deck) == []
+    assert [issue.key for issue in check_deck(deck)] == ["missing_image"]
 
 
 def test_valasz_nelkuli_kerdes():
