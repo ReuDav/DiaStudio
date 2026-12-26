@@ -12,7 +12,7 @@ meglegyen. Az állapotot minden fázis végén frissíteni kell.
 | 3 | Négylépéses felület | kész |
 | 4 | Generálás: vázlat-jóváhagyás, összes dia és egyesével | kész |
 | 5 | Képkeresés Unsplash/Pixabay helyett | kész |
-| 6 | Tesztek, README, végső ellenőrzés | folyamatban |
+| 6 | Tesztek, README, végső ellenőrzés | kész (a kézi próba hátravan) |
 
 ## Korábbi döntések
 

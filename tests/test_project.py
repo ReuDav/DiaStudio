@@ -1,5 +1,6 @@
 """Projekt mentése/betöltése beágyazott képekkel."""
 
+import base64
 import json
 import os
 from pathlib import Path
@@ -198,3 +199,38 @@ def test_kerdesbank_kijeloles_tulel_a_mentest(tmp_path):
     assert slide.answers == ["Első válasz.", "Második válasz."]
     assert slide.in_quiz == [False, True]
     assert slide.is_in_quiz(0) is False
+
+
+def test_elozo_formatumu_projekt_kepe_es_forrasa_megmarad(tmp_path):
+    """Az 1-es formátum Unsplash-képpel: a szolgáltató megszűnt, az adat nem veszhet el."""
+    image = b"RIFF" + bytes(200)
+    source = tmp_path / "regi.diastudio.json"
+    slide = {
+        "title": "Régi dia",
+        "bullets": ["egy"],
+        "layout": "image_right",
+        "image_path": "C:/masik/gep/kep.webp",
+        "image_ref": 0,
+        "image_url": "https://images.unsplash.com/photo-1",
+        "image_source": "unsplash",
+        "image_author": "Régi Fotós",
+        "image_page_url": "https://unsplash.com/photos/1",
+    }
+    payload = {
+        "app": "DiaStudio",
+        "version": 1,
+        "deck": {"title": "Régi", "slides": [slide]},
+        "images": [{"name": "kep.webp", "data": base64.b64encode(image).decode()}],
+    }
+    source.write_text(json.dumps(payload), encoding="utf-8")
+
+    first = load_project(source, images_root=tmp_path / "a")
+    assert first.warnings == []
+    again = load_project(
+        save_project(first.deck, Settings(), tmp_path / "uj"), images_root=tmp_path / "b"
+    )
+    for loaded in (first.deck.slides[0], again.deck.slides[0]):
+        assert Path(loaded.image_path).read_bytes() == image
+        assert loaded.image_author == "Régi Fotós" and loaded.image_source == "unsplash"
+        assert loaded.image_url == slide["image_url"]
+        assert loaded.state == "", "a régi dia kész, nem vázlat"

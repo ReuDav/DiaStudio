@@ -1,10 +1,17 @@
 """A diánkénti generálás a felületen (offscreen Qt, AI nélkül)."""
 
+import threading
+import time
+
 import pytest
 from PySide6.QtWidgets import QInputDialog, QMessageBox
 
 from slidestudio.config import Settings
-from slidestudio.llm.ollama_client import OllamaBadAnswerError, OllamaUnavailableError
+from slidestudio.llm.ollama_client import (
+    OllamaBadAnswerError,
+    OllamaCancelled,
+    OllamaUnavailableError,
+)
 from slidestudio.llm.stepwise import SlideDraft
 from slidestudio.models import FAILED, PLANNED, Deck, Layout, Slide
 from slidestudio.project import load_project, save_project
@@ -243,3 +250,27 @@ def test_felbehagyott_vazlat_a_projektben_megmarad(tmp_path):
     )
     loaded = load_project(save_project(deck, Settings(), tmp_path / "p"), images_root=tmp_path)
     assert loaded.deck == deck
+
+
+def test_valodi_hatterszalon_is_vegigfut_es_bezarhato(window, qapp):
+    window.generation._make_job = GenerationJob
+    _planned(window, "A", "B")
+    window.generation.generate_all()
+    deadline = time.monotonic() + 10
+    while window.generation.busy() and time.monotonic() < deadline:
+        qapp.processEvents()
+    assert [s.bullets for s in window.deck.slides] == [["A pont"], ["B pont"]]
+
+    started = threading.Event()
+    window.fake.slide = lambda *_a, should_stop, **_k: (started.set(), _wait(should_stop))
+    window._dirty = False
+    window.generation.regenerate(0)
+    assert started.wait(5)
+    window.close()
+    assert not window.generation.busy()
+
+
+def _wait(should_stop) -> None:
+    while not should_stop():
+        time.sleep(0.01)
+    raise OllamaCancelled
