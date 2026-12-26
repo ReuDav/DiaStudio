@@ -163,8 +163,8 @@ class DeckGenerator:
         if partial is not None or isinstance(first_error, IncompleteDeckError):
             raise IncompleteDeckError(count, partial)
         raise OllamaError(
-            "Az LLM válasza nem dolgozható fel diává. "
-            f"Részlet: {first_error}. Próbáld újra, vagy adj egyszerűbb vázlatot."
+            "Az AI válasza nem dolgozható fel diává. "
+            "Próbáld újra, vagy adj egyszerűbb vázlatot."
         )
 
 
@@ -306,13 +306,13 @@ class SlideAssistant:
             payload = loads_lenient(raw)
         except JSONRepairError as exc:
             raise SlideEditError(
-                "Az LLM válasza nem dolgozható fel. Próbáld újra rövidebb diával."
+                "Az AI válasza nem dolgozható fel. Próbáld újra rövidebb diával."
             ) from exc
 
         if isinstance(payload, dict) and isinstance(payload.get("slide"), dict):
             payload = payload["slide"]
         if not isinstance(payload, dict):
-            raise SlideEditError("Az LLM nem diát adott vissza. Próbáld újra.")
+            raise SlideEditError("Az AI nem diát adott vissza. Próbáld újra.")
 
         base = dict(request.slide or {})
         merged = {
@@ -337,18 +337,18 @@ class SlideAssistant:
         try:
             slide = Slide.model_validate(merged)
         except Exception as exc:  # pydantic ValidationError
-            raise SlideEditError(f"Az LLM válasza hibás sémájú: {exc}") from exc
+            raise SlideEditError("Az AI válasza hibás volt, ezért a diát nem módosítottam. Próbáld újra.") from exc
 
         if request.action == "notes" and not slide.notes.strip():
-            raise SlideEditError("Az LLM nem adott használható jegyzetet. Próbáld újra.")
+            raise SlideEditError("Az AI nem adott használható jegyzetet. Próbáld újra.")
         if request.action == "questions" and not slide.questions:
-            raise SlideEditError("Az LLM nem adott ellenőrző kérdéseket. Próbáld újra.")
+            raise SlideEditError("Az AI nem adott ellenőrző kérdéseket. Próbáld újra.")
         if request.action == "questions" and len(slide.answers) < len(slide.questions):
             raise SlideEditError(
-                "Az LLM nem adott minden kérdéshez választ. Próbáld újra."
+                "Az AI nem adott minden kérdéshez választ. Próbáld újra."
             )
         if request.action not in ("notes", "questions") and not slide.bullets:
-            raise SlideEditError("Az LLM nem adott vázlatpontokat. Próbáld újra.")
+            raise SlideEditError("Az AI nem adott vázlatpontokat. Próbáld újra.")
         return slide
 
 

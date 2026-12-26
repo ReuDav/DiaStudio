@@ -8,6 +8,7 @@ from PySide6.QtCore import QThread, Signal
 from PySide6.QtWidgets import QDialog, QFileDialog, QMessageBox, QWidget
 
 from ...config import EXPORT_DIR
+from ...errors import friendly_error
 from ...exporters import (
     export_handout,
     export_html,
@@ -74,7 +75,7 @@ class ExportWorker(QThread):
                 }[self.kind]
                 results = [exporter(self.deck, self.path, self.theme)]
         except Exception as exc:
-            self.failed.emit(str(exc))
+            self.failed.emit(friendly_error(exc))
             return
         self.succeeded.emit(results)
 
@@ -91,13 +92,31 @@ class ExportController(Controller):
     def busy(self) -> bool:
         return self._export_worker is not None and self._export_worker.isRunning()
 
-    def confirm_export(self, action: str) -> bool:
+    def run(self, kind: str) -> None:
+        """Az Export lépés egyik gombja."""
+        if kind in ("teacher", "student"):
+            self.export_handout(teacher=kind == "teacher")
+        elif kind in ("quiz-teacher", "quiz-student"):
+            self.export_quiz(teacher=kind == "quiz-teacher")
+        elif kind == "package":
+            self.export_package()
+        else:
+            self.export_deck(kind)
+
+    def show_issues(self) -> None:
+        """A hiányosságok listája exportálás nélkül."""
+        self.confirm_export("", only_look=True)
+        self.window._update_steps()
+
+    def confirm_export(self, action: str, *, only_look: bool = False) -> bool:
         """Export előtti ellenőrzés: figyelmeztet, de nem tiltja le az exportot."""
         issues = check_deck(self.window.deck)
         if not issues:
             return True
         dialog = self._make_check(issues, action=action, parent=self.window)
         dialog.jump_requested.connect(self.window._jump_to_slide)
+        if only_look:
+            dialog.export_button.hide()
         accepted = dialog.exec() == QDialog.DialogCode.Accepted
         fix = dialog.fix_requested
         dialog.deleteLater()
@@ -107,7 +126,7 @@ class ExportController(Controller):
         if fix == "time":
             self.window._focus_lesson_minutes()
             return False
-        if not accepted:
+        if not accepted and not only_look:
             self.window.status.setText(
                 f"Export elhalasztva – {len(issues)} hiányosság a listán."
             )
@@ -140,7 +159,7 @@ class ExportController(Controller):
         if not chosen:
             return
 
-        self.window._set_busy(f"{kind.upper()} exportálás…")
+        self.window._set_busy("Exportálás…")
         self._start_export_worker(kind, chosen)
 
     def _on_export_success(self, results: list) -> None:
@@ -153,10 +172,10 @@ class ExportController(Controller):
         if len(paths) == 1:
             self.window.status.setText(f"Export kész – {Path(paths[0]).name}")
         else:
-            self.window.status.setText(f"Tananyag-csomag kész – {len(paths)} fájl.")
+            self.window.status.setText(f"Kész: {len(paths)} fájl került a mappába.")
 
     def _on_export_failed(self, message: str) -> None:
-        QMessageBox.critical(self.window, "Sikertelen export", message)
+        QMessageBox.warning(self.window, "Az exportálás nem sikerült", message)
         self.window.status.setText("Az export nem sikerült.")
 
     def _on_export_finished(self) -> None:
@@ -208,7 +227,7 @@ class ExportController(Controller):
                 self.window,
                 "Nincs kérdés",
                 "Ebben a diasorban nincsenek ellenőrző kérdések.\n"
-                "A dia AI-menüjének „Ellenőrző kérdések” pontjával készíthetsz.",
+                "A 3. lépésben a „Jegyzet” fülön írhatsz, vagy AI-val is készíthetsz kérdéseket.",
             )
             return
         if not self.confirm_export("kérdésbank"):
@@ -267,7 +286,7 @@ class ExportController(Controller):
             return
         EXPORT_DIR.mkdir(parents=True, exist_ok=True)
         folder = QFileDialog.getExistingDirectory(
-            self.window, "Tananyag-csomag mappája", str(EXPORT_DIR)
+            self.window, "Melyik mappába mentsem?", str(EXPORT_DIR)
         )
         if not folder:
             return

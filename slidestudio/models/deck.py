@@ -530,6 +530,8 @@ class Deck(BaseModel):
     audience: str = ""
     lesson_minutes: int = 45
     purpose: str = "bemutato"
+    # A tanár saját jegyzete, forrásszövege az AI-nak (több soros).
+    brief: str = ""
     slides: list[Slide]
 
     @model_validator(mode="before")
@@ -573,6 +575,7 @@ class Deck(BaseModel):
                 "lesson_length_minutes",
             ),
             "purpose": _first(data, "purpose", "cel", "lesson_purpose", "ora_celja"),
+            "brief": data.get("brief"),
             "slides": slides,
         }
 
@@ -586,6 +589,11 @@ class Deck(BaseModel):
     @classmethod
     def _clean_sub(cls, value: Any, info: ValidationInfo) -> str:
         return _stored_text(value) if _is_stored(info) else _clean_text(value)
+
+    @field_validator("brief", mode="before")
+    @classmethod
+    def _clean_brief(cls, value: Any) -> str:
+        return value.replace("\r\n", "\n").strip() if isinstance(value, str) else ""
 
     @field_validator("lesson_minutes", mode="before")
     @classmethod

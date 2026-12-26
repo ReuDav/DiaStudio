@@ -9,6 +9,7 @@ from slidestudio.models import Deck
 from slidestudio.quality import Issue
 from slidestudio.ui.export_check import ExportCheckDialog
 from slidestudio.ui.main_window import MainWindow
+from slidestudio.ui.steps import STEP_EXPORT
 
 
 @pytest.fixture()
@@ -106,7 +107,8 @@ def test_idokeret_hianybol_ora_mezo_kerul_eloterbe(window, monkeypatch):
 
 
 def test_ora_mezo_fokusz_es_kijeloles(window, monkeypatch):
-    window.tabs.setCurrentIndex(2)
+    # Az óra hossza a 3. fázistól az 1. lépésben van, nem a dia mezői között.
+    window.go_to_step(STEP_EXPORT)
     calls: list[str] = []
     monkeypatch.setattr(
         window.lesson_minutes_spin, "setFocus", lambda *a: calls.append("focus")
@@ -117,5 +119,5 @@ def test_ora_mezo_fokusz_es_kijeloles(window, monkeypatch):
 
     window._focus_lesson_minutes()
 
-    assert window.tabs.currentIndex() == 0
+    assert window.pages.currentWidget() is window.topic_page
     assert calls == ["focus", "select"]

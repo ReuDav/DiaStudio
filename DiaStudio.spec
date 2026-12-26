@@ -20,7 +20,7 @@ a = Analysis(
     ['main.py'],
     pathex=[],
     binaries=gtk_binaries,
-    datas=gtk_datas,
+    datas=gtk_datas + [("slidestudio/ui/icons", "slidestudio/ui/icons")],
     hiddenimports=['weasyprint'],
     hookspath=[],
     hooksconfig={},

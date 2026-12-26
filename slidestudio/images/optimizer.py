@@ -9,6 +9,7 @@ from pathlib import Path
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from ..config import VALID_IMAGE_FORMATS
+from ..errors import friendly_error
 
 _FORMAT_SUFFIX = {"webp": ".webp", "jpeg": ".jpg", "png": ".png"}
 
@@ -67,7 +68,7 @@ def optimize_image(
             image = Image.open(source)
         image.load()
     except (UnidentifiedImageError, OSError) as exc:
-        raise ImageProcessingError(f"A kép nem nyitható meg: {exc.__class__.__name__}") from exc
+        raise ImageProcessingError("Ezt a képet nem tudom megnyitni: sérült, vagy nem képfájl. Válassz másikat.") from exc
 
     try:
         image = ImageOps.exif_transpose(image)
@@ -99,7 +100,7 @@ def optimize_image(
         clean.save(destination, format=_pil_format(image_format), **save_kwargs)
         return ImageAsset(path=destination, width=clean.width, height=clean.height)
     except OSError as exc:
-        raise ImageProcessingError(f"A kép mentése sikertelen: {exc}") from exc
+        raise ImageProcessingError(friendly_error(exc)) from exc
 
 
 def _resize_to_fit(image: Image.Image, max_width: int, max_height: int) -> Image.Image:

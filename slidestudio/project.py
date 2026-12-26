@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from .config import PROJECTS_DIR, Settings
+from .errors import friendly_error
 from .models import Deck
 from .utils import slugify
 
@@ -163,14 +164,14 @@ def load_project(source: str | Path, *, images_root: Path | str = PROJECTS_DIR) 
     try:
         text = source.read_text(encoding="utf-8")
     except OSError as exc:
-        raise ProjectError(f"A projekt nem nyitható meg: {exc}") from exc
+        raise ProjectError(friendly_error(exc)) from exc
 
     try:
         payload = json.loads(text)
     except ValueError as exc:
-        raise ProjectError("A projektfájl nem érvényes JSON.") from exc
+        raise ProjectError("A projektfájl sérült, ezért nem nyitható meg. Ha van róla másolatod, próbáld azt.") from exc
     if not isinstance(payload, dict) or not isinstance(payload.get("deck"), dict):
-        raise ProjectError("Ez a fájl nem DiaStudio projekt (hiányzik a diasor).")
+        raise ProjectError("Ez a fájl nem DiaStudio projekt. A projektek neve „.diastudio.json” végű.")
 
     warnings: list[str] = []
     version = payload.get("version")
@@ -182,7 +183,7 @@ def load_project(source: str | Path, *, images_root: Path | str = PROJECTS_DIR) 
     try:
         deck = Deck.from_stored(payload["deck"])
     except Exception as exc:  # pydantic ValidationError
-        raise ProjectError(f"A projekt diasora nem értelmezhető: {exc}") from exc
+        raise ProjectError("A projekt diái sérültek, ezért nem nyithatók meg. Próbálj egy korábbi mentést.") from exc
 
     images_dir = Path(images_root) / _project_folder(source)
     names = _extract_images(payload.get("images"), images_dir, warnings)

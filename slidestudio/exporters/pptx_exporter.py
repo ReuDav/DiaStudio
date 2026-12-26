@@ -16,6 +16,7 @@ from pptx.oxml.ns import qn
 from pptx.util import Inches, Pt
 
 from .. import slide_plan as sp
+from ..errors import friendly_error
 from ..models import Deck, Layout, Slide
 from ..slide_plan import Block, plan_slide
 from ..templates.themes import Theme, slide_palette
@@ -141,7 +142,7 @@ def export_pptx(deck: Deck, destination: str | Path, theme: Theme) -> ExportResu
         builder.build()
         presentation.save(str(destination))
     except Exception as exc:  # python-pptx sokféle hibát dobhat
-        raise PptxExportError(f"PPTX export sikertelen: {exc}") from exc
+        raise PptxExportError(friendly_error(exc)) from exc
 
     return ExportResult(path=destination, engine="python-pptx")
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from pathlib import Path
 
 
 @dataclass(frozen=True)
@@ -77,6 +78,7 @@ UI_THEMES: dict[str, UiPalette] = {
 
 DEFAULT_UI_THEME = "studio-light"
 
+_ICONS = Path(__file__).with_name("icons")
 _TOKEN = re.compile(r"@([A-Z_]+)")
 
 
@@ -92,7 +94,7 @@ _QSS_TEMPLATE = """
 QWidget {
     color: @INK;
     font-family: "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif;
-    font-size: 10pt;
+    font-size: 11pt;
 }
 QMainWindow, QDialog, QWidget#Root { background: @BG; }
 QToolTip {
@@ -107,18 +109,25 @@ QToolTip {
 QFrame#TopBar { background: @PANEL; border-bottom: 1px solid @LINE; }
 QFrame#StatusBar { background: @PANEL; border-top: 1px solid @LINE; }
 QFrame#Filmstrip { background: @PANEL; border-right: 1px solid @LINE; }
-QFrame#Rail { background: @PANEL; border-right: 1px solid @LINE; }
-QFrame#Panel { background: @PANEL; border-right: 1px solid @LINE; }
+QFrame#Panel { background: @PANEL; border-left: 1px solid @LINE; }
+QFrame#StepBar { background: @PANEL; border-bottom: 1px solid @LINE; }
+QWidget#Page { background: @BG; }
 QFrame#Stage { background: @BG; }
 QFrame#VLine { background: @LINE; border: none; }
 QFrame#Card { background: @PANEL; border: 1px solid @LINE; border-radius: 10px; }
 
 QLabel { background: transparent; }
 QLabel#Wordmark { color: @MUTED; font-size: 8.5pt; font-weight: 700; }
-QLabel#H1 { font-size: 14pt; font-weight: 600; }
-QLabel#Section { font-size: 8.5pt; font-weight: 700; color: @MUTED; }
+QLabel#H1 { font-size: 16pt; font-weight: 600; }
+QLabel#Section { font-size: 10pt; font-weight: 700; color: @MUTED; }
 QLabel#Muted { color: @MUTED; }
-QLabel#Hint { color: @MUTED; font-size: 9pt; }
+QLabel#Hint { color: @MUTED; font-size: 10pt; }
+QLabel#Notice {
+    background: @ACCENT_SOFT;
+    border: 1px solid @LINE;
+    border-radius: 8px;
+    padding: 10px 12px;
+}
 QLabel#Error { color: @DANGER; }
 QLabel#ImageThumb {
     background: @PANEL_ALT;
@@ -174,15 +183,16 @@ QLineEdit#DeckTitle {
 }
 QLineEdit#DeckTitle:hover { border-color: @LINE; }
 QLineEdit#DeckTitle:focus { background: @PANEL_ALT; border-color: @ACCENT; }
+QLineEdit#Topic { font-size: 14pt; padding: 10px 12px; }
 QLineEdit:disabled, QPlainTextEdit:disabled { color: @MUTED; }
-QComboBox#TopCombo { background: @PANEL_ALT; padding: 5px 8px; font-size: 9pt; }
+QComboBox#TopCombo { background: @PANEL_ALT; padding: 6px 8px; font-size: 10pt; }
 
 /* ---------- gombok ---------- */
 QPushButton {
     background: @PANEL;
     border: 1px solid @LINE;
     border-radius: 7px;
-    padding: 7px 12px;
+    padding: 8px 13px;
     color: @INK;
 }
 QPushButton:hover { background: @HOVER; }
@@ -193,7 +203,7 @@ QPushButton#Primary {
     border-color: @ACCENT;
     color: @ON_ACCENT;
     font-weight: 600;
-    padding: 9px 16px;
+    padding: 10px 18px;
 }
 QPushButton#Primary:hover { background: @ACCENT_HOVER; border-color: @ACCENT_HOVER; }
 QPushButton#Primary:disabled { background: @ACCENT_SOFT; color: @MUTED; border-color: @LINE; }
@@ -206,8 +216,8 @@ QPushButton#Ghost:hover { background: @HOVER; color: @INK; }
 QPushButton#Mini {
     background: @PANEL_ALT;
     border: 1px solid @LINE;
-    padding: 6px 8px;
-    font-size: 9pt;
+    padding: 7px 8px;
+    font-size: 10pt;
 }
 QPushButton#Mini:hover { background: @HOVER; border-color: @MUTED; }
 QPushButton#Export {
@@ -231,6 +241,20 @@ QPushButton#Seg:checked {
     color: @ACCENT;
     font-weight: 600;
 }
+QPushButton#Step {
+    background: @PANEL_ALT;
+    color: @MUTED;
+    padding: 10px 12px;
+    font-weight: 600;
+    text-align: left;
+}
+QPushButton#Step:hover { background: @HOVER; color: @INK; }
+QPushButton#Step:checked {
+    background: @ACCENT;
+    border-color: @ACCENT;
+    color: @ON_ACCENT;
+}
+QPushButton:focus { border-color: @ACCENT; }
 QPushButton#Danger:hover { color: @DANGER; border-color: @DANGER; }
 
 QToolButton {
@@ -250,7 +274,7 @@ QToolButton#LayoutTile {
     border-radius: 8px;
     padding: 6px 4px 4px 4px;
     color: @MUTED;
-    font-size: 8.5pt;
+    font-size: 9.5pt;
 }
 QToolButton#LayoutTile:hover { border-color: @ACCENT; color: @INK; }
 QToolButton#LayoutTile:checked {
@@ -267,7 +291,7 @@ QTabBar::tab {
     color: @MUTED;
     padding: 9px 8px;
     border-bottom: 2px solid transparent;
-    font-size: 9.5pt;
+    font-size: 10.5pt;
     font-weight: 600;
 }
 QTabBar::tab:hover { color: @INK; }
@@ -286,7 +310,20 @@ QListWidget#Results {
 }
 QListWidget#Results::item { padding: 6px; border-radius: 8px; }
 
-QComboBox::drop-down { border: none; width: 20px; }
+QComboBox::drop-down { border: none; width: 26px; }
+QComboBox::down-arrow { image: url("@ICONS/down.svg"); width: 12px; height: 12px; }
+QSpinBox { padding-right: 28px; }
+QSpinBox::up-button, QSpinBox::down-button {
+    subcontrol-origin: border;
+    width: 26px;
+    border: none;
+    background: transparent;
+}
+QSpinBox::up-button { subcontrol-position: top right; }
+QSpinBox::down-button { subcontrol-position: bottom right; }
+QSpinBox::up-button:hover, QSpinBox::down-button:hover { background: @HOVER; }
+QSpinBox::up-arrow { image: url("@ICONS/up.svg"); width: 11px; height: 11px; }
+QSpinBox::down-arrow { image: url("@ICONS/down.svg"); width: 11px; height: 11px; }
 QComboBox QAbstractItemView {
     background: @PANEL;
     border: 1px solid @LINE;
@@ -295,7 +332,8 @@ QComboBox QAbstractItemView {
     padding: 4px;
 }
 
-QTreeWidget {
+QTreeWidget, QTableWidget {
+    gridline-color: @LINE;
     background: @PANEL;
     border: 1px solid @LINE;
     border-radius: 10px;
@@ -303,7 +341,10 @@ QTreeWidget {
     outline: 0;
 }
 QTreeWidget::item { padding: 5px 4px; }
-QTreeWidget::item:selected { background: @ACCENT_SOFT; color: @INK; }
+QTableWidget::item { padding: 4px 8px; }
+QTableWidget QComboBox { margin: 3px; }
+QTreeWidget::item:selected, QTableWidget::item:selected { background: @ACCENT_SOFT; color: @INK; }
+QHeaderView, QTableCornerButton::section { background: @PANEL_ALT; border: none; }
 QHeaderView::section {
     background: @PANEL_ALT;
     color: @MUTED;
@@ -315,6 +356,7 @@ QHeaderView::section {
 }
 
 QScrollArea { border: none; background: transparent; }
+QScrollArea > QWidget > QWidget { background: transparent; }
 QProgressBar {
     border: none;
     background: @HOVER;
@@ -390,6 +432,7 @@ def build_stylesheet(palette: UiPalette | None = None) -> str:
         "HOVER": palette.hover,
         "ON_ACCENT": palette.on_accent,
         "DANGER": palette.danger,
+        "ICONS": _ICONS.as_posix(),
     }
     return _TOKEN.sub(lambda match: tokens.get(match.group(1), match.group(0)), _QSS_TEMPLATE)
 

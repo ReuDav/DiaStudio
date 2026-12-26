@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 import requests
 
 from ..config import DEFAULT_MODEL, Settings
+
+
+_log = logging.getLogger("diastudio")
 
 
 class OllamaError(RuntimeError):
@@ -47,8 +51,8 @@ class OllamaClient:
             payload = response.json()
         except requests.RequestException as exc:
             raise OllamaError(
-                f"Nem érhető el az Ollama itt: {self.base_url}. Indítsd el az Ollama-t, "
-                f"vagy ellenőrizd a Beállításokban megadott URL-t. ({exc.__class__.__name__})"
+                "Az AI most nem érhető el, mert az Ollama program nem fut. "
+                "Indítsd el a Start menüből, majd ellenőrizd újra."
             ) from exc
         return [m.get("name", "") for m in payload.get("models", []) if m.get("name")]
 
@@ -90,35 +94,42 @@ class OllamaClient:
             )
         except requests.Timeout as exc:
             raise OllamaError(
-                f"Az Ollama nem válaszolt {wait} másodpercen belül. "
+                f"Az AI {max(1, wait // 60)} percen belül nem válaszolt. "
                 "Próbálj kisebb diaszámot vagy gyorsabb modellt."
             ) from exc
         except requests.RequestException as exc:
             raise OllamaError(
-                f"Nem sikerült kapcsolódni az Ollama-hoz ({self.base_url}). "
-                f"Ellenőrizd, hogy fut-e: ollama serve. ({exc.__class__.__name__})"
+                "Megszakadt a kapcsolat az AI-val. Nézd meg, fut-e az Ollama program "
+                "(Start menü), majd próbáld újra."
             ) from exc
 
         if response.status_code == 404:
             raise OllamaError(
-                f"A(z) „{self.model}” modell nincs telepítve. Futtasd: ollama pull {self.model}"
+                f"A(z) „{self.model}” AI-modell még nincs letöltve erre a gépre. "
+                "Az 1. lépésben a „Hogyan állítsam be az AI-t?” gomb megmutatja, hogyan "
+                "töltheted le, vagy válassz másik modellt a Beállításokban."
             )
         if response.status_code >= 400:
             detail = _short_detail(response)
-            raise OllamaError(f"Ollama hiba ({response.status_code}): {detail}")
+            _log.error("Ollama %s: %s", response.status_code, detail)
+            raise OllamaError(
+                "Az AI hibát jelzett, és nem készült el a válasz. Gyakori ok, hogy kevés "
+                "a szabad memória: zárj be néhány programot, vagy válassz kisebb modellt "
+                "a Beállításokban."
+            )
 
         try:
             data = response.json()
         except ValueError as exc:
-            raise OllamaError("Az Ollama válasza nem értelmezhető JSON.") from exc
+            raise OllamaError("Az AI válasza nem értelmezhető. Próbáld újra.") from exc
 
         text = data.get("response") or data.get("message", {}).get("content") or ""
         if not isinstance(text, str) or not text.strip():
             raise OllamaBadAnswerError(
-                "Az Ollama üres választ adott. Próbáld újra rövidebb vázlattal."
+                "Az AI üres választ adott. Próbáld újra, vagy írd le rövidebben a témát."
             )
         if data.get("done_reason") == "length":
-            raise OllamaTruncatedError("Az Ollama válasza félbeszakadt.", text)
+            raise OllamaTruncatedError("Az AI válasza félbeszakadt. Próbáld újra.", text)
         return text
 
     def check(self) -> tuple[bool, str]:
@@ -130,8 +141,9 @@ class OllamaClient:
         if self.model not in models and f"{self.model}:latest" not in models:
             available = ", ".join(models[:5]) if models else "nincs modell"
             return False, (
-                f"Az Ollama fut, de a(z) „{self.model}” modell nem található. "
-                f"Elérhető: {available}. Telepítés: ollama pull {self.model}"
+                f"Az Ollama fut, de a(z) „{self.model}” AI-modell még nincs letöltve. "
+                f"A gépeden lévő modellek: {available}. A Beállításokban ezek közül is "
+                "választhatsz."
             )
         return True, f"Kapcsolat rendben – {self.model}"
 

@@ -7,11 +7,13 @@ from pathlib import Path
 from PySide6.QtWidgets import QDialog, QFileDialog, QMessageBox
 
 from ...config import PROJECTS_DIR
+from ...errors import friendly_error
 from ...models import Deck, Layout, Slide
 from ...project import ProjectError, load_project
 from ...templates.themes import THEMES, get_theme
 from ..recent_projects import RecentProjectsDialog
 from ..uithemes import UI_THEMES
+from ..steps import STEP_EDIT, STEP_TOPIC
 from .base import Controller
 
 
@@ -55,7 +57,9 @@ class ProjectController(Controller):
         try:
             loaded = load_project(chosen)
         except ProjectError as exc:
-            QMessageBox.warning(self.window, "Megnyitás sikertelen", str(exc))
+            QMessageBox.warning(
+                self.window, "A projektet nem tudtam megnyitni", friendly_error(exc)
+            )
             return False
 
         self.window.deck = loaded.deck
@@ -78,6 +82,7 @@ class ProjectController(Controller):
         self.window._save_settings_quietly()
 
         self.window._refresh_all(0)
+        self.window.go_to_step(STEP_EDIT)
         self.window._update_history_buttons()
         self.window._update_window_title()
         message = f"Projekt megnyitva: {Path(chosen).name}"
@@ -90,6 +95,7 @@ class ProjectController(Controller):
         if not self.window.saving.confirm_discard():
             return
         self.window.deck = starter_deck()
+        self.window._started_blank = False
         self.window._document_id += 1
         self.window._project_path = None
         self.window._dirty = False
@@ -99,6 +105,8 @@ class ProjectController(Controller):
         self.window._refresh_all(0)
         self.window._update_history_buttons()
         self.window._update_window_title()
+        self.window.go_to_step(STEP_TOPIC)
+        self.window._focus_topic()
         self.window.status.setText("Új, üres diasor.")
 
 

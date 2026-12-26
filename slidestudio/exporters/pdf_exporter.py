@@ -13,6 +13,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageOps
 
 from .. import slide_plan as sp
+from ..errors import friendly_error
 from ..models import Deck, Layout, Slide
 from ..slide_plan import Block, FlowStyle, Step, flow, plan_slide
 from ..templates.themes import SlidePalette, Theme, slide_palette
@@ -113,7 +114,7 @@ def export_pdf(deck: Deck, destination: str | Path, theme: Theme) -> ExportResul
     try:
         _raster_pdf(deck, destination, theme)
     except Exception as exc:
-        raise PdfExportError(f"PDF export sikertelen: {exc}") from exc
+        raise PdfExportError(friendly_error(exc)) from exc
 
     return ExportResult(
         path=destination,

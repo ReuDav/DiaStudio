@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ..errors import friendly_error
 from ..images import (
     ImageAsset,
     ImageResult,
@@ -52,10 +53,10 @@ class _SearchWorker(QThread):
                 self.query, orientation=self.orientation, per_page=12
             )
         except ProviderError as exc:
-            self.failed.emit(str(exc))
+            self.failed.emit(friendly_error(exc))
             return
         except Exception as exc:  # a felületnek minden hibát meg kell jelenítenie
-            self.failed.emit(f"Keresési hiba: {exc}")
+            self.failed.emit(friendly_error(exc))
             return
         self.results_ready.emit(results)
 
@@ -80,7 +81,7 @@ class _ImportWorker(QThread):
         try:
             asset = self.service.import_result(self.result, self.query)
         except Exception as exc:
-            self.failed.emit(str(exc))
+            self.failed.emit(friendly_error(exc))
             return
         self.succeeded.emit(asset)
 

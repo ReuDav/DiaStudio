@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..config import Settings
+from ..errors import friendly_error
 from ..images import ImageService
 from ..llm import (
     DeckGenerator,
@@ -65,7 +66,7 @@ class GenerationWorker(QThread):
         except IncompleteDeckError as exc:
             self.incomplete.emit(str(exc), exc.partial)
         except Exception as exc:  # a felületnek minden hibát meg kell jelenítenie
-            self.failed.emit(str(exc))
+            self.failed.emit(friendly_error(exc))
 
 
 class GenerateDialog(QDialog):
@@ -78,6 +79,8 @@ class GenerateDialog(QDialog):
         initial_audience: str = "",
         initial_minutes: int = 45,
         initial_purpose: str = "bemutato",
+        initial_outline: str = "",
+        initial_count: int = 8,
     ) -> None:
         super().__init__(parent)
         self.settings = settings
@@ -101,7 +104,7 @@ class GenerateDialog(QDialog):
         heading = QLabel("Diasor generálása")
         heading.setObjectName("H1")
         hint = QLabel(
-            f"Az Ollama ({settings.ollama_model}) tömör, minimalista diákat készít a témából."
+            "Az AI tömör, jól olvasható diákat készít a témából."
         )
         hint.setObjectName("Muted")
         hint.setWordWrap(True)
@@ -118,7 +121,7 @@ class GenerateDialog(QDialog):
 
         outline_label = QLabel("Vázlat (nem kötelező)")
         outline_label.setObjectName("Section")
-        self.outline_edit = QPlainTextEdit()
+        self.outline_edit = QPlainTextEdit(initial_outline)
         self.outline_edit.setPlaceholderText("Soronként egy gondolat…")
         self.outline_edit.setFixedHeight(112)
         root.addWidget(outline_label)
@@ -176,14 +179,14 @@ class GenerateDialog(QDialog):
         count_label.setObjectName("Section")
         self.count_spin = QSpinBox()
         self.count_spin.setRange(3, 30)
-        self.count_spin.setValue(8)
+        self.count_spin.setValue(initial_count)
         count_box.addWidget(count_label)
         count_box.addWidget(self.count_spin)
         row.addLayout(count_box, 1)
 
         self.images_check = QCheckBox("Képek keresése")
         self.images_check.setChecked(True)
-        self.images_check.setToolTip("Pexels / Unsplash / Pixabay – kulcs nélkül helyi placeholder készül.")
+        self.images_check.setToolTip("Az AI minden képes diához keres egy képet.")
         row.addWidget(self.images_check, 2, Qt.AlignmentFlag.AlignBottom)
         root.addLayout(row)
 

@@ -1,16 +1,15 @@
-"""DiaStudio főablak: filmstrip, füles szerkesztő, zoomolható előnézet, exportok."""
+"""DiaStudio főablak: négy lépés – téma, vázlat, diák szerkesztése, export."""
 
 from __future__ import annotations
 
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QSize, Qt, QTimer
-from PySide6.QtGui import QIcon, QKeySequence, QPixmap, QShortcut
+from PySide6.QtCore import QEvent, QRectF, QSize, Qt, QTimer
+from PySide6.QtGui import QColor, QIcon, QKeySequence, QPainter, QPen, QPixmap, QShortcut
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QApplication,
-    QButtonGroup,
     QComboBox,
     QDialog,
     QFrame,
@@ -27,8 +26,8 @@ from PySide6.QtWidgets import (
     QPushButton,
     QScrollArea,
     QSpinBox,
+    QStackedWidget,
     QTabWidget,
-    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -37,12 +36,14 @@ from ..config import Settings
 from ..exporters import (
     slide_minutes,
 )
+from ..errors import friendly_error
 from ..history import DeckHistory
 from ..images import (
     ImageService,
     attribution_html,
     provider_label,
 )
+from ..llm import expected_duration_text
 from ..models import (
     Deck,
     ImageFit,
@@ -57,7 +58,8 @@ from ..models import (
 from ..project import (
     PROJECT_SUFFIX,
 )
-from ..templates.themes import get_theme, theme_choices
+from ..quality import check_deck, plan_summary
+from ..templates.themes import get_theme
 from .controllers import (
     AI_ACTIONS,
     AIController,
@@ -69,11 +71,23 @@ from .controllers.project_controller import starter_deck
 from .image_dialog import ImageSearchDialog
 from .presenter import PresenterWindow
 from .preview import SlidePreview, slide_pixmap
-from ..quality import plan_summary
+from .ai_help import AIHelpDialog
 from .export_check import ExportCheckDialog
+from .export_page import ExportPage
+from .outline_page import OutlinePage
 from .quiz_picker import QuizPickerDialog
 from .settings_dialog import SettingsDialog
 from .slide_ai import SlideAIWorker
+from .steps import (
+    STEP_EDIT,
+    STEP_EXPORT,
+    STEP_OUTLINE,
+    STEP_TOPIC,
+    STEPS,
+    EmptyState,
+    StepBar,
+)
+from .topic_page import STARTER_TITLE, TopicPage
 from .uithemes import build_stylesheet, get_ui_palette, ui_theme_choices
 from .widgets import ColorField, LayoutPicker, hint_label, section_label
 
@@ -97,6 +111,9 @@ class MainWindow(QMainWindow):
         # Diasorcserénél nő: régi művelet eredménye ne kerülhessen az új diasorba.
         self._document_id = 0
         self._presenter: PresenterWindow | None = None
+        self._step_index = STEP_TOPIC
+        # Igaz, ha a tanár üres diával kezdett: ilyenkor nem kell az útbaigazítás.
+        self._started_blank = False
 
         # A párbeszédek és a szál osztálya itt, híváskor oldódik fel: így egy helyen
         # cserélhető (a tesztek is ezt használják).
@@ -109,14 +126,15 @@ class MainWindow(QMainWindow):
             make_picker=lambda *a, **k: QuizPickerDialog(*a, **k),
         )
 
-        self.setMinimumSize(1120, 720)
+        self.setMinimumSize(1120, 680)
         self.resize(1400, 880)
         self._build_ui()
         self._apply_ui_palette(self.settings.ui_theme, persist=False)
         self._refresh_all(0)
         self._update_history_buttons()
         self._update_window_title()
-        self.status.setText("Kész. Generálj diasort az Ollamával, vagy szerkeszd a diát.")
+        self._update_duration_hint()
+        self.status.setText("Írd be a témát, vagy nyisd meg egy korábbi munkádat.")
         QTimer.singleShot(350, self.ai.check_ollama)
 
         self._autosave_timer = QTimer(self)
@@ -124,8 +142,8 @@ class MainWindow(QMainWindow):
         self._autosave_timer.timeout.connect(self.saving.autosave)
         self._autosave_timer.start()
         QTimer.singleShot(600, self.saving.maybe_restore_autosave)
-        if self._is_starter_deck():
-            QTimer.singleShot(0, self._focus_topic)
+        self.go_to_step(STEP_TOPIC)
+        QTimer.singleShot(0, self._focus_topic)
 
     # ------------------------------------------------------------ felület
 
@@ -138,23 +156,28 @@ class MainWindow(QMainWindow):
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(0)
         outer.addWidget(self._build_topbar())
+        self.step_bar = StepBar()
+        self.step_bar.step_selected.connect(self.go_to_step)
+        outer.addWidget(self.step_bar)
 
-        self.filmstrip = self._build_filmstrip()
-        self.rail = self._build_rail()
-        self.editor_panel = self._build_editor()
-        self.stage = self._build_stage()
-
-        body = QHBoxLayout()
-        body.setContentsMargins(0, 0, 0, 0)
-        body.setSpacing(0)
-        body.addWidget(self.filmstrip)
-        body.addWidget(self.rail)
-        body.addWidget(self.editor_panel)
-        body.addWidget(self.stage, 1)
-        outer.addLayout(body, 1)
+        self.pages = QStackedWidget()
+        self.topic_page = self._build_topic_page()
+        self.outline_page = self._build_outline_page()
+        self.editor_page = self._build_editor_page()
+        self.export_page = self._build_export_page()
+        self.empty_page = EmptyState()
+        self.empty_page.go_first.connect(lambda: self.go_to_step(STEP_TOPIC))
+        self.empty_page.start_blank.connect(self._start_blank)
+        for page in (
+            self.topic_page,
+            self.outline_page,
+            self.editor_page,
+            self.export_page,
+            self.empty_page,
+        ):
+            self.pages.addWidget(page)
+        outer.addWidget(self.pages, 1)
         outer.addWidget(self._build_statusbar())
-
-        self.rail.setVisible(False)
 
         QShortcut(QKeySequence.StandardKey.Undo, self, activated=self._undo)
         QShortcut(QKeySequence.StandardKey.Redo, self, activated=self._redo)
@@ -164,8 +187,9 @@ class MainWindow(QMainWindow):
             self,
             activated=lambda: self.saving.save(save_as=True),
         )
+        QShortcut(QKeySequence("Ctrl+Shift+O"), self, activated=self.project.open_recent)
         QShortcut(QKeySequence("Ctrl+O"), self, activated=self.project.open_dialog)
-        QShortcut(QKeySequence("Ctrl+N"), self, activated=self._add_slide)
+        QShortcut(QKeySequence("Ctrl+N"), self, activated=lambda: self._add_slide())
         QShortcut(QKeySequence("Ctrl+Shift+P"), self, activated=self._present)
         QShortcut(QKeySequence(Qt.Key.Key_Delete), self, activated=self._delete_shortcut)
 
@@ -189,47 +213,49 @@ class MainWindow(QMainWindow):
         self.deck_title.textEdited.connect(self._on_deck_title)
         row.addWidget(self.deck_title, 1)
 
-        self.undo_button = QToolButton()
-        self.undo_button.setObjectName("Tool")
-        self.undo_button.setText("↶")
-        self.undo_button.setToolTip("Visszavonás (Ctrl+Z)")
+        self.undo_button = QPushButton("↶ Visszavonás")
+        self.undo_button.setObjectName("Ghost")
+        self.undo_button.setToolTip("Az utolsó módosítás visszavonása (Ctrl+Z)")
         self.undo_button.clicked.connect(self._undo)
         row.addWidget(self.undo_button)
 
-        self.redo_button = QToolButton()
-        self.redo_button.setObjectName("Tool")
-        self.redo_button.setText("↷")
-        self.redo_button.setToolTip("Újra (Ctrl+Y)")
+        self.redo_button = QPushButton("↷ Újra")
+        self.redo_button.setObjectName("Ghost")
+        self.redo_button.setToolTip("A visszavont módosítás ismét érvényes lesz (Ctrl+Y)")
         self.redo_button.clicked.connect(self._redo)
         row.addWidget(self.redo_button)
 
         row.addWidget(_vline())
 
-        theme_label = QLabel("Felület")
-        theme_label.setObjectName("Muted")
-        row.addWidget(theme_label)
         self.ui_theme_combo = QComboBox()
         self.ui_theme_combo.setObjectName("TopCombo")
+        self.ui_theme_combo.setToolTip("A program színei (a diákat nem változtatja meg)")
         for key, name in ui_theme_choices():
             self.ui_theme_combo.addItem(name, key)
         self.ui_theme_combo.currentIndexChanged.connect(self._on_ui_theme_changed)
         row.addWidget(self.ui_theme_combo)
 
-        self.present_button = QPushButton("Előadás")
-        self.present_button.setObjectName("Ghost")
+        settings_button = QPushButton("Beállítások")
+        settings_button.setObjectName("Ghost")
+        settings_button.setToolTip("AI, képkeresés, képek mérete, megjelenés")
+        settings_button.clicked.connect(self._open_settings)
+        row.addWidget(settings_button)
+
+        self.present_button = QPushButton("▶ Vetítés")
         self.present_button.setToolTip("Teljes képernyős előadói nézet (Ctrl+Shift+P)")
         self.present_button.clicked.connect(self._present)
         row.addWidget(self.present_button)
 
-        self.project_button = QToolButton()
-        self.project_button.setObjectName("Tool")
-        self.project_button.setText("Projekt")
-        self.project_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        save_button = QPushButton("Mentés")
+        save_button.setToolTip("A munkád mentése, hogy később folytathasd (Ctrl+S)")
+        save_button.clicked.connect(lambda: self.saving.save())
+        row.addWidget(save_button)
+
+        self.project_button = QPushButton("Projekt")
         menu = QMenu(self.project_button)
         menu.addAction("Új projekt", self.project.new_project)
         menu.addAction("Megnyitás…", self.project.open_dialog)
-        recent = menu.addAction("Legutóbbi projektek…", self.project.open_recent)
-        recent.setShortcut(QKeySequence("Ctrl+Shift+O"))
+        menu.addAction("Legutóbbi projektek…\tCtrl+Shift+O", self.project.open_recent)
         menu.addSeparator()
         menu.addAction("Mentés", lambda: self.saving.save())
         menu.addAction("Mentés másként…", lambda: self.saving.save(save_as=True))
@@ -237,10 +263,163 @@ class MainWindow(QMainWindow):
         row.addWidget(self.project_button)
         return bar
 
+    # ------------------------------------------------------------ lépések
+
+    def _build_topic_page(self) -> TopicPage:
+        page = TopicPage()
+        page.field_changed.connect(self._on_deck_field)
+        page.blank_requested.connect(self._start_blank)
+        page.open_requested.connect(self.project.open_recent)
+        page.minutes_spin.valueChanged.connect(self._apply_lesson_minutes)
+        page.minutes_spin.setToolTip("Ehhez igazodik a diákra jutó idő")
+        page.theme_combo.currentIndexChanged.connect(self._on_deck_theme_changed)
+        page.count_changed.connect(self._update_duration_hint)
+        self.lesson_minutes_spin = page.minutes_spin
+        self.deck_theme_combo = page.theme_combo
+
+        help_row = QHBoxLayout()
+        self.ai_help_button = QPushButton("Hogyan állítsam be az AI-t?")
+        self.ai_help_button.clicked.connect(self._show_ai_help)
+        self.ai_retry_button = QPushButton("Újra ellenőrzöm")
+        self.ai_retry_button.clicked.connect(self.ai.check_ollama)
+        for button in (self.ai_help_button, self.ai_retry_button):
+            button.setVisible(False)
+            help_row.addWidget(button)
+        help_row.addStretch(1)
+        page.add_notice_actions(help_row)
+        return page
+
+    def _build_outline_page(self) -> OutlinePage:
+        page = OutlinePage()
+        page.title_changed.connect(self._on_outline_title)
+        page.layout_changed.connect(self._set_slide_layout)
+        page.add_requested.connect(self._add_slide)
+        page.remove_requested.connect(self._remove_slide)
+        page.move_requested.connect(self._move_slide)
+        return page
+
+    def _build_editor_page(self) -> QWidget:
+        page = QWidget()
+        body = QHBoxLayout(page)
+        body.setContentsMargins(0, 0, 0, 0)
+        body.setSpacing(0)
+        self.filmstrip = self._build_filmstrip()
+        self.editor_panel = self._build_editor()
+        self.stage = self._build_stage()
+        body.addWidget(self.filmstrip)
+        body.addWidget(self.stage, 1)
+        body.addWidget(self.editor_panel)
+        return page
+
+    def _build_export_page(self) -> ExportPage:
+        page = ExportPage()
+        page.export_requested.connect(self.export.run)
+        page.present_requested.connect(self._present)
+        page.save_requested.connect(lambda: self.saving.save())
+        page.check_requested.connect(self.export.show_issues)
+        return page
+
+    def go_to_step(self, index: int) -> None:
+        """Lépésváltás; üres diasornál a 2–4. lépés az elsőhöz irányít."""
+        if self.preview.is_editing:
+            self.setFocus()
+        self._step_index = max(STEP_TOPIC, min(index, STEP_EXPORT))
+        if self._step_index == STEP_OUTLINE:
+            self.outline_page.load(self.deck, self._index)
+        self.status.setText("")
+        self._update_steps()
+
+    def _update_steps(self) -> None:
+        index = self._step_index
+        blank = self._is_blank()
+        done = set()
+        if not blank:
+            done.add(STEP_TOPIC)
+            if len(self.deck.slides) > 1:
+                done.add(STEP_OUTLINE)
+                if any(slide.bullets for slide in self.deck.slides):
+                    done.add(STEP_EDIT)
+        self.step_bar.set_state(index, frozenset(done))
+        empty = blank and index != STEP_TOPIC
+        self.pages.setCurrentIndex(len(STEPS) if empty else index)
+        self.back_button.setVisible(index > STEP_TOPIC)
+        self.next_button_step.setVisible(index < STEP_EXPORT and not blank)
+        self.generate_button.setVisible(index == STEP_TOPIC)
+        # Lépésenként egyetlen gomb legyen kiemelve: a következő teendő.
+        _set_style_name(self.next_button_step, "" if index == STEP_TOPIC else "Primary")
+        if index > STEP_TOPIC:
+            self.back_button.setText(f"‹ Vissza: {STEPS[index - 1].title}")
+        if index < STEP_EXPORT:
+            self.next_button_step.setText(f"Tovább: {STEPS[index + 1].title} ›")
+        if index == STEP_EXPORT:
+            self.export_page.set_issue_count(len(check_deck(self.deck)))
+
+    def _start_blank(self) -> None:
+        self._started_blank = True
+        slide = self.deck.slides[0]
+        if slide.title == STARTER_TITLE and self.deck.title != STARTER_TITLE:
+            slide.title = self.deck.title
+        self._refresh_all(self._index)
+        self.go_to_step(STEP_OUTLINE)
+        self.status.setText("Írd be a címdia címét, majd adj hozzá új diákat.")
+
+    def _is_blank(self) -> bool:
+        """Csak a kezdő dia van meg, tartalom nélkül."""
+        if self._started_blank or self._project_path is not None:
+            return False
+        if len(self.deck.slides) != 1:
+            return False
+        slide = self.deck.slides[0]
+        return slide.title == STARTER_TITLE and not (
+            slide.bullets or slide.notes or slide.questions or slide.image_path
+        )
+
+    def _on_deck_field(self, name: str, value) -> None:
+        """Az 1. lépés egyik mezője változott."""
+        if self._loading or getattr(self.deck, name) == value:
+            return
+        self._push_history()
+        setattr(self.deck, name, value)
+        if name == "title":
+            self.deck_title.setText(value)
+        self._mark_dirty()
+        self._refresh_preview()
+        self._update_history_buttons()
+
+    def _on_outline_title(self, row: int, text: str) -> None:
+        slide = self.deck.slide(row)
+        title = text.strip() or "Cím nélküli dia"
+        if slide is None or slide.title == title:
+            return
+        self._push_history(force=True)
+        slide.title = title
+        self._mark_dirty()
+        self._update_filmstrip_item(row)
+        if row == self._index:
+            self._load_slide(row)
+
+    def _update_duration_hint(self, *_args) -> None:
+        self.topic_page.duration_hint.setText(
+            expected_duration_text(
+                self.settings.ollama_model, self.topic_page.count_spin.value()
+            )
+        )
+
+    def _show_ai_help(self) -> None:
+        AIHelpDialog(self.settings.ollama_model, self).exec()
+
+    def set_ai_state(self, ok: bool, message: str) -> None:
+        """Az AI elérhetősége: állapotjelző, és hiba esetén útbaigazítás."""
+        self._set_status_dot("#2E9E5B" if ok else "#C4453B", message)
+        self.ai_state_label.setText("AI: működik" if ok else "AI: nem érhető el")
+        self.topic_page.show_ai_notice("" if ok else message)
+        self.ai_help_button.setVisible(not ok)
+        self.ai_retry_button.setVisible(not ok)
+
     def _build_filmstrip(self) -> QFrame:
         frame = QFrame()
         frame.setObjectName("Filmstrip")
-        frame.setFixedWidth(226)
+        frame.setFixedWidth(252)
 
         layout = QVBoxLayout(frame)
         layout.setContentsMargins(10, 10, 10, 10)
@@ -255,10 +434,9 @@ class MainWindow(QMainWindow):
         self.slide_count_label.setObjectName("Muted")
         head.addWidget(self.slide_count_label)
         head.addStretch(1)
-        collapse = QToolButton()
-        collapse.setObjectName("Tool")
-        collapse.setText("‹")
-        collapse.setToolTip("Diasor-sáv összecsukása")
+        collapse = QPushButton("Elrejtés")
+        collapse.setObjectName("Ghost")
+        collapse.setToolTip("A dialista elrejtése, hogy nagyobb legyen az előnézet")
         collapse.clicked.connect(lambda: self._toggle_filmstrip(True))
         head.addWidget(collapse)
         layout.addLayout(head)
@@ -266,7 +444,8 @@ class MainWindow(QMainWindow):
         self.list = QListWidget()
         self.list.setObjectName("FilmstripList")
         self.list.setSelectionMode(QListWidget.SelectionMode.SingleSelection)
-        self.list.setIconSize(QSize(88, 50))
+        self.list.setIconSize(QSize(112, 63))
+        self.list.setWordWrap(True)
         self.list.setVerticalScrollMode(QListWidget.ScrollMode.ScrollPerPixel)
         self.list.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
         self.list.setDefaultDropAction(Qt.DropAction.MoveAction)
@@ -280,15 +459,15 @@ class MainWindow(QMainWindow):
         self.list.currentRowChanged.connect(self._select_slide)
         layout.addWidget(self.list, 1)
 
-        add_button = QPushButton("＋ Dia")
-        add_button.setObjectName("Mini")
+        add_button = QPushButton("＋ Új dia")
         add_button.setToolTip("Új dia beszúrása (Ctrl+N)")
-        add_button.clicked.connect(self._add_slide)
+        add_button.clicked.connect(lambda: self._add_slide())
         layout.addWidget(add_button)
 
         row = QHBoxLayout()
         row.setSpacing(6)
-        duplicate = QPushButton("Duplikálás")
+        duplicate = QPushButton("Másolat")
+        duplicate.setToolTip("Az aktuális dia másolata")
         duplicate.setObjectName("Mini")
         duplicate.clicked.connect(lambda: self._duplicate_slide(self._index))
         remove = QPushButton("Törlés")
@@ -297,35 +476,21 @@ class MainWindow(QMainWindow):
         row.addWidget(duplicate)
         row.addWidget(remove)
         layout.addLayout(row)
+        order = QHBoxLayout()
+        order.setSpacing(6)
+        for text, delta in (("▲ Feljebb", -1), ("▼ Lejjebb", 1)):
+            button = QPushButton(text)
+            button.setObjectName("Mini")
+            button.setToolTip("A dia áthelyezése – húzással is megy")
+            button.clicked.connect(lambda _=False, d=delta: self._move_slide(self._index, d))
+            order.addWidget(button)
+        layout.addLayout(order)
         return frame
-
-    def _build_rail(self) -> QFrame:
-        rail = QFrame()
-        rail.setObjectName("Rail")
-        rail.setFixedWidth(46)
-        layout = QVBoxLayout(rail)
-        layout.setContentsMargins(4, 10, 4, 10)
-        layout.setSpacing(8)
-
-        expand = QToolButton()
-        expand.setObjectName("Tool")
-        expand.setText("›")
-        expand.setToolTip("Diasor-sáv kinyitása")
-        expand.clicked.connect(lambda: self._toggle_filmstrip(False))
-        layout.addWidget(expand)
-
-        self.rail_count = QLabel("")
-        self.rail_count.setObjectName("Muted")
-        self.rail_count.setAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop)
-        self.rail_count.setWordWrap(True)
-        layout.addWidget(self.rail_count)
-        layout.addStretch(1)
-        return rail
 
     def _build_editor(self) -> QFrame:
         panel = QFrame()
         panel.setObjectName("Panel")
-        panel.setFixedWidth(388)
+        panel.setFixedWidth(384)
 
         outer = QVBoxLayout(panel)
         outer.setContentsMargins(14, 12, 14, 12)
@@ -341,11 +506,8 @@ class MainWindow(QMainWindow):
         head.addWidget(self.slide_index_label)
         head.addStretch(1)
 
-        self.ai_button = QToolButton()
-        self.ai_button.setObjectName("Tool")
-        self.ai_button.setText("AI ▾")
-        self.ai_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
-        self.ai_button.setToolTip("Célzott Ollama-műveletek az aktuális dián")
+        self.ai_button = QPushButton("AI-segítség")
+        self.ai_button.setToolTip("Az aktuális dia átírása vagy kiegészítése AI-val")
         ai_menu = QMenu(self.ai_button)
         for action, label in AI_ACTIONS:
             ai_menu.addAction(
@@ -357,9 +519,10 @@ class MainWindow(QMainWindow):
 
         self.tabs = QTabWidget()
         self.tabs.setDocumentMode(True)
-        self.tabs.addTab(self._build_content_tab(), "Tartalom")
-        self.tabs.addTab(self._build_appearance_tab(), "Megjelenés & kép")
-        self.tabs.addTab(self._build_notes_tab(), "Jegyzet")
+        self.tabs.tabBar().setDrawBase(False)
+        self.tabs.addTab(_scrolled(self._build_content_tab()), "Szöveg")
+        self.tabs.addTab(_scrolled(self._build_appearance_tab()), "Kép és szín")
+        self.tabs.addTab(_scrolled(self._build_notes_tab()), "Jegyzet")
         outer.addWidget(self.tabs, 1)
         return panel
 
@@ -382,39 +545,20 @@ class MainWindow(QMainWindow):
         self.bullets_edit.textChanged.connect(self._apply_fields)
         layout.addWidget(self.bullets_edit, 1)
 
-        layout.addWidget(section_label("Elrendezés"))
+        layout.addWidget(section_label("A dia típusa"))
         self.layout_picker = LayoutPicker()
         self.layout_picker.layout_selected.connect(self._on_layout_selected)
         layout.addWidget(self.layout_picker)
 
-        layout.addWidget(section_label("Időkeret"))
-        lesson_row = QHBoxLayout()
-        lesson_row.setSpacing(8)
-        self.lesson_minutes_spin = QSpinBox()
-        self.lesson_minutes_spin.setRange(5, 300)
-        self.lesson_minutes_spin.setSingleStep(5)
-        self.lesson_minutes_spin.setSuffix(" perc")
-        self.lesson_minutes_spin.setToolTip(
-            "A tanóra teljes hossza – ehhez igazodik a diák becsült ideje"
-        )
-        self.lesson_minutes_spin.valueChanged.connect(self._apply_lesson_minutes)
-        lesson_row.addWidget(self.lesson_minutes_spin)
-        self.plan_hint = QLabel("")
-        self.plan_hint.setObjectName("Muted")
-        self.plan_hint.setToolTip(
-            "A diákra osztott idő összege a jelenlegi órakerethez képest"
-        )
-        lesson_row.addWidget(self.plan_hint)
-        lesson_row.addStretch(1)
-        layout.addLayout(lesson_row)
-
+        layout.addWidget(section_label("Idő erre a diára"))
         minutes_row = QHBoxLayout()
         minutes_row.setSpacing(8)
         self.minutes_spin = QSpinBox()
         self.minutes_spin.setRange(0, 120)
         self.minutes_spin.setSpecialValueText("automatikus")
+        self.minutes_spin.setSuffix(" perc")
         self.minutes_spin.setToolTip(
-            "0 = automatikus becslés; a maradék idő a többi dia közt oszlik el"
+            "Automatikus esetben a program osztja el az óra idejét a diák között"
         )
         self.minutes_spin.valueChanged.connect(self._apply_fields)
         minutes_row.addWidget(self.minutes_spin)
@@ -425,18 +569,16 @@ class MainWindow(QMainWindow):
             "Ha kézi értéket állítasz be, az ezt írja felül."
         )
         minutes_row.addWidget(self.minutes_hint)
-        minutes_row.addWidget(
-            hint_label(
-                "0 = automatikus: a maradék idő a többi dia közt oszlik el."
-            ),
-            1,
-        )
+        minutes_row.addStretch(1)
         layout.addLayout(minutes_row)
+        self.plan_hint = QLabel("")
+        self.plan_hint.setObjectName("Muted")
+        self.plan_hint.setToolTip("A diákra osztott idő összege az óra hosszához képest")
+        layout.addWidget(self.plan_hint)
 
         layout.addWidget(
             hint_label(
-                "Dupla kattintás az előnézeten: helyben szerkesztés. "
-                "Ctrl+Z visszavonás, Ctrl+N új dia."
+                "Az előnézeten a szövegre duplán kattintva is átírhatod."
             )
         )
         return page
@@ -447,39 +589,29 @@ class MainWindow(QMainWindow):
         layout.setContentsMargins(0, 10, 0, 0)
         layout.setSpacing(8)
 
-        layout.addWidget(section_label("Kép kulcsszó"))
+        layout.addWidget(section_label("Mit ábrázoljon a kép?"))
         row = QHBoxLayout()
         row.setSpacing(6)
         self.image_edit = QLineEdit()
-        self.image_edit.setPlaceholderText("angol kulcsszó, pl. classroom students")
+        self.image_edit.setPlaceholderText("angolul, például: green leaf")
         self.image_edit.textEdited.connect(self._apply_fields)
-        row.addWidget(self.image_edit, 1)
-        self.image_search_button = QPushButton("Keresés")
-        self.image_search_button.setObjectName("Mini")
+        layout.addWidget(self.image_edit)
+        self.image_search_button = QPushButton("Kép keresése…")
         self.image_search_button.clicked.connect(self._open_image_search)
         row.addWidget(self.image_search_button)
-        self.image_clear_button = QPushButton("Törlés")
-        self.image_clear_button.setObjectName("Mini")
+        self.image_clear_button = QPushButton("Kép törlése")
         self.image_clear_button.setToolTip("A dia képének eltávolítása")
         self.image_clear_button.clicked.connect(self._remove_image)
         row.addWidget(self.image_clear_button)
         layout.addLayout(row)
-        layout.addWidget(
-            hint_label(
-                "Csak vízjelmentes stock források: Pexels, Unsplash, Pixabay. "
-                "A fotó a szolgáltató CDN-jéről töltődik be (hotlink), a fotóst "
-                "és az Unsplash-t linkelve jelöljük a dia alatt."
-            )
-        )
-
         layout.addWidget(section_label("Kép illesztése"))
         self.fit_combo = QComboBox()
-        self.fit_combo.addItem("Kitöltés (cover) – körbevág", ImageFit.COVER.value)
-        self.fit_combo.addItem("Befoglalás (contain) – aránytartó", ImageFit.CONTAIN.value)
+        self.fit_combo.addItem("Kitölti a helyét (a széle lemaradhat)", ImageFit.COVER.value)
+        self.fit_combo.addItem("A teljes kép látszik (keret maradhat)", ImageFit.CONTAIN.value)
         self.fit_combo.currentIndexChanged.connect(self._on_fit_changed)
         layout.addWidget(self.fit_combo)
 
-        self.image_thumb = QLabel("Nincs kép – keress kulcsszóval")
+        self.image_thumb = QLabel("Ezen a dián nincs kép")
         self.image_thumb.setObjectName("ImageThumb")
         self.image_thumb.setFixedHeight(96)
         self.image_thumb.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -494,16 +626,10 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.credit_label)
 
         layout.addSpacing(2)
-        layout.addWidget(section_label("Dia téma"))
-        self.deck_theme_combo = QComboBox()
-        for key, name in theme_choices():
-            self.deck_theme_combo.addItem(name, key)
-        self.deck_theme_combo.currentIndexChanged.connect(self._on_deck_theme_changed)
-        layout.addWidget(self.deck_theme_combo)
-
-        colors = QHBoxLayout()
+        layout.addWidget(section_label("Csak ennek a diának a színei"))
+        colors = QVBoxLayout()
         colors.setSpacing(8)
-        self.accent_field = ColorField("Akcentszín")
+        self.accent_field = ColorField("Kiemelő szín")
         self.accent_field.changed.connect(
             lambda value: self._on_color_changed("accent", value)
         )
@@ -526,7 +652,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(section_label("Előadói jegyzet"))
         self.notes_edit = QPlainTextEdit()
         self.notes_edit.setPlaceholderText(
-            "Csak neked – nem jelenik meg a dián, de bekerül a PPTX jegyzetébe."
+            "Csak te látod vetítés közben – a dián nem jelenik meg."
         )
         self.notes_edit.textChanged.connect(self._apply_fields)
         layout.addWidget(self.notes_edit, 1)
@@ -534,7 +660,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(section_label("Ellenőrző kérdések"))
         self.questions_edit = QPlainTextEdit()
         self.questions_edit.setPlaceholderText(
-            "Soronként egy kérdés – a tanulói kivonatba és a tanári jegyzetbe kerül."
+            "Soronként egy kérdés. Ezekből készül a dolgozat."
         )
         self.questions_edit.setFixedHeight(92)
         self.questions_edit.textChanged.connect(self._apply_fields)
@@ -543,7 +669,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(section_label("Válaszok (a kérdések sorrendjében)"))
         self.answers_edit = QPlainTextEdit()
         self.answers_edit.setPlaceholderText(
-            "Soronként egy válasz – a tanári forgatókönyvbe kerül, a tanulói kivonatba nem."
+            "Soronként egy válasz. Csak a tanári példányba kerül."
         )
         self.answers_edit.setFixedHeight(76)
         self.answers_edit.textChanged.connect(self._apply_fields)
@@ -551,22 +677,16 @@ class MainWindow(QMainWindow):
 
         ai_row = QHBoxLayout()
         ai_row.setSpacing(6)
-        suggest = QPushButton("Jegyzet javaslata (AI)")
+        suggest = QPushButton("Jegyzet AI-val")
         suggest.setObjectName("Mini")
         suggest.clicked.connect(lambda: self.ai.start_slide_ai("notes"))
-        ask = QPushButton("Kérdések (AI)")
+        ask = QPushButton("Kérdések AI-val")
         ask.setObjectName("Mini")
         ask.setToolTip("Két ellenőrző kérdés és a hozzájuk tartozó válasz készítése")
         ask.clicked.connect(lambda: self.ai.start_slide_ai("questions"))
         ai_row.addWidget(suggest)
         ai_row.addWidget(ask)
         layout.addLayout(ai_row)
-        layout.addWidget(
-            hint_label(
-                "A jegyzet a teljes képernyős előadói nézetben is látható, "
-                "a következő diával együtt."
-            )
-        )
         return page
 
     def _build_stage(self) -> QFrame:
@@ -579,51 +699,40 @@ class MainWindow(QMainWindow):
 
         bar = QHBoxLayout()
         bar.setSpacing(4)
-        self.prev_button = QToolButton()
-        self.prev_button.setObjectName("Tool")
-        self.prev_button.setText("‹")
-        self.prev_button.setToolTip("Előző dia")
+        self.show_list_button = QPushButton("Dialista")
+        self.show_list_button.setToolTip("Az elrejtett dialista megjelenítése")
+        self.show_list_button.clicked.connect(lambda: self._toggle_filmstrip(False))
+        self.show_list_button.setVisible(False)
+        bar.addWidget(self.show_list_button)
+
+        self.prev_button = QPushButton("‹ Előző")
         self.prev_button.clicked.connect(lambda: self._step(-1))
         bar.addWidget(self.prev_button)
 
         self.nav_label = QLabel("1 / 1")
         self.nav_label.setObjectName("Muted")
         self.nav_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.nav_label.setMinimumWidth(46)
+        self.nav_label.setMinimumWidth(54)
         bar.addWidget(self.nav_label)
 
-        self.next_button = QToolButton()
-        self.next_button.setObjectName("Tool")
-        self.next_button.setText("›")
-        self.next_button.setToolTip("Következő dia")
+        self.next_button = QPushButton("Következő ›")
         self.next_button.clicked.connect(lambda: self._step(1))
         bar.addWidget(self.next_button)
-
-        bar.addSpacing(10)
-        inline_hint = QLabel("Dupla kattintás a dián: helyben szerkesztés")
-        inline_hint.setObjectName("Hint")
-        bar.addWidget(inline_hint)
         bar.addStretch(1)
 
-        zoom_group = QButtonGroup(self)
-        zoom_group.setExclusive(True)
-        self.zoom_buttons: list[QPushButton] = []
-        for key, label, zoom in (
-            ("fit", "Fit", None),
-            ("50", "50%", 0.5),
-            ("75", "75%", 0.75),
-            ("100", "100%", 1.0),
+        self.zoom_combo = QComboBox()
+        self.zoom_combo.setToolTip("Az előnézet nagysága")
+        for label, zoom in (
+            ("Ablakhoz igazítva", None),
+            ("50%-os méret", 0.5),
+            ("75%-os méret", 0.75),
+            ("100%-os méret", 1.0),
         ):
-            button = QPushButton(label)
-            button.setObjectName("Seg")
-            button.setCheckable(True)
-            button.setFixedHeight(26)
-            button.setProperty("zoomKey", key)
-            button.setToolTip("Automatikus méret" if zoom is None else f"{label} nagyítás")
-            button.clicked.connect(lambda checked=False, z=zoom: self._set_zoom(z))
-            zoom_group.addButton(button)
-            self.zoom_buttons.append(button)
-            bar.addWidget(button)
+            self.zoom_combo.addItem(label, zoom)
+        self.zoom_combo.currentIndexChanged.connect(
+            lambda _i: self._set_zoom(self.zoom_combo.currentData())
+        )
+        bar.addWidget(self.zoom_combo)
         layout.addLayout(bar)
 
         self.stage_scroll = QScrollArea()
@@ -644,33 +753,26 @@ class MainWindow(QMainWindow):
     def _build_statusbar(self) -> QFrame:
         bar = QFrame()
         bar.setObjectName("StatusBar")
-        bar.setFixedHeight(56)
+        bar.setFixedHeight(62)
         row = QHBoxLayout(bar)
         row.setContentsMargins(14, 8, 14, 8)
         row.setSpacing(8)
 
-        generate = QPushButton("Diasor generálása")
-        generate.setObjectName("Primary")
-        generate.setToolTip("Teljes diasor készítése Ollamával")
-        generate.clicked.connect(self.ai.generate_deck)
-        row.addWidget(generate)
-
-        settings_button = QPushButton("Beállítások")
-        settings_button.setObjectName("Ghost")
-        settings_button.setToolTip("API-kulcsok, Ollama, képméretek")
-        settings_button.clicked.connect(self._open_settings)
-        row.addWidget(settings_button)
-
-        row.addWidget(_vline())
+        self.back_button = QPushButton("‹ Vissza")
+        self.back_button.clicked.connect(lambda: self.go_to_step(self._step_index - 1))
+        row.addWidget(self.back_button)
 
         self.status_dot = QLabel("●")
         self.status_dot.setStyleSheet("color: #9AA4AE; font-size: 11pt;")
-        self.status_dot.setToolTip("Ollama állapota")
         row.addWidget(self.status_dot)
+        self.ai_state_label = QLabel("AI: ellenőrzés…")
+        self.ai_state_label.setObjectName("Muted")
+        row.addWidget(self.ai_state_label)
+        row.addWidget(_vline())
 
         self.status = QLabel("")
         self.status.setObjectName("Muted")
-        self.status.setSizePolicy(self.status.sizePolicy().horizontalPolicy(), self.status.sizePolicy().verticalPolicy())
+        self.status.setMinimumWidth(80)
         row.addWidget(self.status, 1)
 
         self.progress = QProgressBar()
@@ -679,33 +781,17 @@ class MainWindow(QMainWindow):
         self.progress.setVisible(False)
         row.addWidget(self.progress)
 
-        row.addWidget(_vline())
+        self.next_button_step = QPushButton("Tovább ›")
+        self.next_button_step.setObjectName("Primary")
+        self.next_button_step.clicked.connect(
+            lambda: self.go_to_step(self._step_index + 1)
+        )
+        row.addWidget(self.next_button_step)
 
-        self.export_button = QPushButton("Export ▾")
-        self.export_button.setObjectName("Export")
-        self.export_button.setToolTip("Diasor vagy teljes tananyag exportálása")
-        export_menu = QMenu(self.export_button)
-        export_menu.addAction("Diasor – PPTX", lambda: self.export.export_deck("pptx"))
-        export_menu.addAction("Diasor – PDF", lambda: self.export.export_deck("pdf"))
-        export_menu.addAction("Diasor – HTML", lambda: self.export.export_deck("html"))
-        export_menu.addSeparator()
-        export_menu.addAction(
-            "Tanári forgatókönyv…", lambda: self.export.export_handout(teacher=True)
-        )
-        export_menu.addAction(
-            "Tanulói kivonat…", lambda: self.export.export_handout(teacher=False)
-        )
-        export_menu.addSeparator()
-        export_menu.addAction(
-            "Kérdésbank – tanári példány…", lambda: self.export.export_quiz(teacher=True)
-        )
-        export_menu.addAction(
-            "Kérdésbank – tanulói példány…", lambda: self.export.export_quiz(teacher=False)
-        )
-        export_menu.addSeparator()
-        export_menu.addAction("Tananyag-csomag…", self.export.export_package)
-        self.export_button.setMenu(export_menu)
-        row.addWidget(self.export_button)
+        self.generate_button = QPushButton("Diasor elkészítése AI-val")
+        self.generate_button.setObjectName("Primary")
+        self.generate_button.clicked.connect(self.ai.generate_deck)
+        row.addWidget(self.generate_button)
         return bar
 
     # ------------------------------------------------------------ téma
@@ -750,13 +836,13 @@ class MainWindow(QMainWindow):
         self._refresh_filmstrip_icons()
         self._refresh_preview()
         self._save_settings_quietly()
-        self.status.setText(f"Dia téma: {self.theme.name}")
+        self.status.setText(f"A diák színvilága: {self.theme.name}")
 
     def _save_settings_quietly(self) -> None:
         try:
             self.settings.save()
         except OSError as exc:
-            self.status.setText(f"A beállítások mentése nem sikerült: {exc}")
+            self.status.setText(f"A beállításokat nem tudtam menteni. {friendly_error(exc)}")
 
     # ------------------------------------------------------------ állapot
 
@@ -770,8 +856,8 @@ class MainWindow(QMainWindow):
         for index, slide in enumerate(self.deck.slides):
             item = QListWidgetItem(f"{index + 1:02d}  {slide.title}")
             item.setData(Qt.ItemDataRole.UserRole, index)
-            item.setIcon(QIcon(slide_pixmap(slide, self.deck, index, self.theme, 176)))
-            item.setSizeHint(QSize(0, 62))
+            item.setIcon(self._thumbnail(slide, index))
+            item.setSizeHint(QSize(0, 76))
             item.setToolTip(f"{index + 1}. dia · {slide.title}")
             self.list.addItem(item)
         self.deck_title.setText(self.deck.title)
@@ -783,11 +869,25 @@ class MainWindow(QMainWindow):
         self._loading = False
         self._load_slide(target)
         self._update_filmstrip_counts()
+        self.outline_page.load(self.deck, target)
+        self._update_steps()
+
+    def _thumbnail(self, slide: Slide, index: int) -> QIcon:
+        """Keretes bélyegkép: a fehér dia a fehér listán is elkülönüljön."""
+        pixmap = slide_pixmap(slide, self.deck, index, self.theme, 224)
+        painter = QPainter(pixmap)
+        painter.setPen(QPen(QColor(128, 138, 150, 150), 2))
+        size = pixmap.deviceIndependentSize()
+        painter.drawRect(QRectF(1, 1, size.width() - 2, size.height() - 2))
+        painter.end()
+        icon = QIcon(pixmap)
+        # A kijelölt sor bélyegképét a Qt ne színezze át.
+        icon.addPixmap(pixmap, QIcon.Mode.Selected)
+        return icon
 
     def _update_filmstrip_counts(self) -> None:
         total = len(self.deck.slides)
         self.slide_count_label.setText(f"{total} dia")
-        self.rail_count.setText(f"{total}\ndia")
         self.nav_label.setText(f"{self._index + 1} / {total}")
         self.slide_index_label.setText(f"{self._index + 1} / {total}")
 
@@ -796,7 +896,7 @@ class MainWindow(QMainWindow):
             item = self.list.item(index)
             if item is not None:
                 item.setIcon(
-                    QIcon(slide_pixmap(slide, self.deck, index, self.theme, 176))
+                    self._thumbnail(slide, index)
                 )
 
     def _update_filmstrip_item(self, index: int) -> None:
@@ -806,7 +906,7 @@ class MainWindow(QMainWindow):
             return
         item.setText(f"{index + 1:02d}  {slide.title}")
         item.setToolTip(f"{index + 1}. dia · {slide.title}")
-        item.setIcon(QIcon(slide_pixmap(slide, self.deck, index, self.theme, 176)))
+        item.setIcon(self._thumbnail(slide, index))
 
     def _select_slide(self, row: int) -> None:
         if self._loading or row < 0 or row >= len(self.deck.slides):
@@ -828,6 +928,7 @@ class MainWindow(QMainWindow):
         self.layout_picker.set_layout(slide.layout)
         self.minutes_spin.setValue(slide.minutes)
         self.lesson_minutes_spin.setValue(self.deck.lesson_minutes)
+        self.topic_page.load(self.deck)
         self.accent_field.set_value(slide.accent)
         self.background_field.set_value(slide.background)
         fit_index = self.fit_combo.findData(str(slide.image_fit))
@@ -929,8 +1030,8 @@ class MainWindow(QMainWindow):
             return
         self._push_history()
         self.deck.title = title
+        self.topic_page.load(self.deck)
         self._mark_dirty()
-        self._update_window_title()
         self._refresh_preview()
 
     def _on_inline_title(self, text: str) -> None:
@@ -1033,9 +1134,10 @@ class MainWindow(QMainWindow):
         self._loading = False
         self._load_slide(target)
 
-    def _add_slide(self) -> None:
+    def _add_slide(self, after: int | None = None) -> None:
         self._push_history(force=True)
-        position = min(self._index + 1, len(self.deck.slides))
+        row = self._index if after is None else after
+        position = min(row + 1, len(self.deck.slides))
         self.deck.slides.insert(
             position, Slide(title="Új dia", bullets=[], layout=Layout.CONTENT)
         )
@@ -1043,6 +1145,17 @@ class MainWindow(QMainWindow):
         self._refresh_all(position)
         self._update_history_buttons()
         self.status.setText("Új dia beszúrva.")
+
+    def _move_slide(self, row: int, delta: int) -> None:
+        target = row + delta
+        if not (0 <= row < len(self.deck.slides) and 0 <= target < len(self.deck.slides)):
+            return
+        self._push_history(force=True)
+        slides = self.deck.slides
+        slides[row], slides[target] = slides[target], slides[row]
+        self._mark_dirty()
+        self._refresh_all(target)
+        self._update_history_buttons()
 
     def _duplicate_slide(self, row: int) -> None:
         slide = self.deck.slide(row)
@@ -1056,7 +1169,7 @@ class MainWindow(QMainWindow):
         self._mark_dirty()
         self._refresh_all(row + 1)
         self._update_history_buttons()
-        self.status.setText("Dia duplikálva.")
+        self.status.setText("A dia másolata elkészült.")
 
     def _remove_slide(self, row: int | None = None) -> None:
         if row is None:
@@ -1120,7 +1233,7 @@ class MainWindow(QMainWindow):
             return
         row = self.list.row(item)
         menu = QMenu(self)
-        duplicate = menu.addAction("Duplikálás")
+        duplicate = menu.addAction("Másolat készítése")
         menu.addSeparator()
         remove = menu.addAction("Törlés")
         chosen = menu.exec(self.list.mapToGlobal(position))
@@ -1131,28 +1244,30 @@ class MainWindow(QMainWindow):
 
     def _toggle_filmstrip(self, collapsed: bool) -> None:
         self.filmstrip.setVisible(not collapsed)
-        self.rail.setVisible(collapsed)
+        self.show_list_button.setVisible(collapsed)
         self._update_filmstrip_counts()
 
     # ------------------------------------------------------------ megjelenés
 
     def _on_layout_selected(self, layout) -> None:
-        if self._loading:
-            return
-        slide = self._slide
-        if slide is None:
-            return
+        if not self._loading:
+            self._set_slide_layout(self._index, layout)
+
+    def _set_slide_layout(self, row: int, layout) -> None:
+        slide = self.deck.slide(row)
         value = normalize_layout(layout)
-        if slide.layout is value:
+        if slide is None or slide.layout is value:
             return
         self._push_history(force=True)
         slide.layout = value
         self._mark_dirty()
-        self._refresh_preview()
-        self._update_filmstrip_item(self._index)
-        self._update_minutes_hint()
+        self._update_filmstrip_item(row)
+        if row == self._index:
+            self.layout_picker.set_layout(value)
+            self._refresh_preview()
+            self._update_minutes_hint()
         self._update_history_buttons()
-        self.status.setText(f"Elrendezés: {_layout_name(value)}")
+        self.status.setText(f"A(z) {row + 1}. dia típusa: {_layout_name(value)}")
 
     def _on_color_changed(self, field: str, value: str) -> None:
         if self._loading:
@@ -1192,7 +1307,7 @@ class MainWindow(QMainWindow):
         pixmap = QPixmap(path) if path and Path(path).is_file() else QPixmap()
         if pixmap.isNull():
             self.image_thumb.setPixmap(QPixmap())
-            self.image_thumb.setText("Nincs kép – keress kulcsszóval")
+            self.image_thumb.setText("Ezen a dián nincs kép")
             self.credit_label.setText("")
         else:
             self.image_thumb.setText("")
@@ -1215,7 +1330,7 @@ class MainWindow(QMainWindow):
             else:
                 self.credit_label.setText(
                     slide.image_credit
-                    or "Helyi illusztráció – a forrás a credits.json fájlban."
+                    or "Saját kép"
                 )
 
     def _open_image_search(self) -> None:
@@ -1255,7 +1370,7 @@ class MainWindow(QMainWindow):
         self._refresh_preview()
         self._update_filmstrip_item(self._index)
         self._update_history_buttons()
-        self.status.setText("Kép beillesztve és helyben cache-elve.")
+        self.status.setText("A kép bekerült a diára, és a gépedre is mentettem.")
 
     def _remove_image(self) -> None:
         slide = self._slide
@@ -1281,9 +1396,10 @@ class MainWindow(QMainWindow):
     def _set_zoom(self, zoom: float | None) -> None:
         self._zoom = zoom
         self.preview.set_zoom(zoom)
-        key = "fit" if zoom is None else str(int(round(zoom * 100)))
-        for button in self.zoom_buttons:
-            button.setChecked(button.property("zoomKey") == key)
+        index = self.zoom_combo.findData(zoom)
+        self.zoom_combo.blockSignals(True)
+        self.zoom_combo.setCurrentIndex(max(0, index))
+        self.zoom_combo.blockSignals(False)
         if zoom is None:
             self.stage_scroll.setWidgetResizable(True)
             self.preview.setMinimumSize(280, 158)
@@ -1335,11 +1451,11 @@ class MainWindow(QMainWindow):
     def _set_busy(self, text: str) -> None:
         self.status.setText(text)
         self.progress.setVisible(True)
-        self.export_button.setEnabled(False)
+        self.export_page.set_busy(True)
 
     def _set_idle(self) -> None:
         self.progress.setVisible(False)
-        self.export_button.setEnabled(True)
+        self.export_page.set_busy(False)
 
     def _set_status_dot(self, color: str, tooltip: str) -> None:
         self.status_dot.setStyleSheet(f"color: {color}; font-size: 11pt;")
@@ -1366,7 +1482,7 @@ class MainWindow(QMainWindow):
             QMessageBox.information(
                 self,
                 "Folyamatban",
-                "Előbb fejeződjön be a futó AI- vagy exportművelet.",
+                "Még dolgozom. Várd meg, amíg az AI vagy az exportálás befejeződik.",
             )
             event.ignore()
             return
@@ -1391,11 +1507,12 @@ class MainWindow(QMainWindow):
             self.settings.save()
         except OSError as exc:
             QMessageBox.warning(
-                self, "Beállítások", f"A beállítások mentése nem sikerült: {exc}"
+                self, "A beállításokat nem tudtam menteni", friendly_error(exc)
             )
         self.theme = get_theme(self.settings.theme)
         self.preview.set_theme(self.theme)
         self._apply_ui_palette(self.settings.ui_theme)
+        self._update_duration_hint()
         self._refresh_all(self._index)
         self._update_history_buttons()
         self.ai.check_ollama()
@@ -1405,6 +1522,7 @@ class MainWindow(QMainWindow):
         """Ugrás a megadott diára (export előtti hiányosság-listából)."""
         if not 0 <= index < len(self.deck.slides):
             return
+        self.go_to_step(STEP_EDIT)
         # A currentRowChanged jelzés már betölti a diát.
         self.list.setCurrentRow(index)
         self.status.setText(
@@ -1413,11 +1531,11 @@ class MainWindow(QMainWindow):
 
     def _focus_lesson_minutes(self) -> None:
         """Az óra hossza mező előtérbe hozása az időkeret-figyelmeztetésből."""
-        self.tabs.setCurrentIndex(0)
+        self.go_to_step(STEP_TOPIC)
         self.lesson_minutes_spin.setFocus()
         self.lesson_minutes_spin.selectAll()
         self.status.setText(
-            "Időkeret: állítsd be az óra hosszát a túllépés megszüntetéséhez."
+            "Állítsd be az óra hosszát, hogy beleférjenek a diák."
         )
 
     def _is_starter_deck(self) -> bool:
@@ -1427,7 +1545,7 @@ class MainWindow(QMainWindow):
             return False
         slide = self.deck.slides[0]
         return (
-            self.deck.title.strip() in ("", "Új diasor")
+            self.deck.title.strip() in ("", STARTER_TITLE)
             and not slide.bullets
             and not slide.notes
             and not slide.questions
@@ -1437,8 +1555,24 @@ class MainWindow(QMainWindow):
         return not self._is_starter_deck()
 
     def _focus_topic(self) -> None:
-        self.deck_title.setFocus()
-        self.deck_title.selectAll()
+        self.topic_page.topic_edit.setFocus()
+
+
+def _scrolled(page: QWidget) -> QScrollArea:
+    """Kis képernyőn a mezők görgethetők, nem nyomódnak össze."""
+    area = QScrollArea()
+    area.setWidgetResizable(True)
+    area.setFrameShape(QFrame.Shape.NoFrame)
+    area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+    area.setWidget(page)
+    return area
+
+
+def _set_style_name(widget: QWidget, name: str) -> None:
+    if widget.objectName() != name:
+        widget.setObjectName(name)
+        widget.style().unpolish(widget)
+        widget.style().polish(widget)
 
 
 def _vline() -> QFrame:

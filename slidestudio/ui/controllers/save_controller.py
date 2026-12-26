@@ -8,6 +8,7 @@ from PySide6.QtCore import QThread, Signal
 from PySide6.QtWidgets import QFileDialog, QMessageBox, QWidget
 
 from ...config import PROJECTS_DIR, Settings
+from ...errors import friendly_error
 from ...models import Deck
 from ...project import (
     ProjectError,
@@ -17,6 +18,7 @@ from ...project import (
     save_project,
     with_project_suffix,
 )
+from ..steps import STEP_EDIT
 from .base import Controller
 
 AUTOSAVE_PATH = PROJECTS_DIR / "autosave.diastudio.json"
@@ -46,7 +48,7 @@ class AutosaveWorker(QThread):
         try:
             save_project(self.deck, self.settings, self.path)
         except (OSError, ProjectError) as exc:
-            self.failed.emit(str(exc))
+            self.failed.emit(friendly_error(exc))
             return
         self.saved.emit(self.fingerprint)
 
@@ -77,7 +79,9 @@ class SaveController(Controller):
         try:
             saved = save_project(self.window.deck, self.window.settings, path)
         except (OSError, ProjectError) as exc:
-            QMessageBox.warning(self.window, "Mentés sikertelen", str(exc))
+            QMessageBox.warning(
+                self.window, "A projektet nem tudtam menteni", friendly_error(exc)
+            )
             return False
         self.window._project_path = saved
         self.window._dirty = False
@@ -179,7 +183,7 @@ class SaveController(Controller):
         try:
             loaded = load_project(AUTOSAVE_PATH)
         except (ProjectError, OSError) as exc:
-            self.window.status.setText(f"A félbehagyott munka nem nyitható meg: {exc}")
+            self.window.status.setText(f"A félbehagyott munkát nem tudtam megnyitni. {friendly_error(exc)}")
             return
         self.window.deck = loaded.deck
         self.window._document_id += 1
@@ -188,6 +192,7 @@ class SaveController(Controller):
         self.window._last_snapshot = 0.0
         self._autosave_fingerprint = project_fingerprint(self.window.deck, self.window.settings)
         self.window._refresh_all(0)
+        self.window.go_to_step(STEP_EDIT)
         self.window._update_window_title()
         self.window.status.setText("A korábbi, nem mentett munka visszaállítva.")
 

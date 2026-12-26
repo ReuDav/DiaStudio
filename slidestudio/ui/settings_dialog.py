@@ -74,7 +74,7 @@ class SettingsDialog(QDialog):
 
         heading = QLabel("Beállítások")
         heading.setObjectName("H1")
-        hint = QLabel("Az API-kulcsok és a képméretek itt maradnak – a főképernyő letisztult.")
+        hint = QLabel("Ezeket általában elég egyszer beállítani.")
         hint.setObjectName("Muted")
         hint.setWordWrap(True)
         root.addWidget(heading)
@@ -112,7 +112,7 @@ class SettingsDialog(QDialog):
     # ---------- csoportok ----------
 
     def _ollama_group(self) -> QGroupBox:
-        group = QGroupBox("Ollama")
+        group = QGroupBox("AI (Ollama)")
         form = QFormLayout(group)
         form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft)
         form.setHorizontalSpacing(16)
@@ -124,7 +124,7 @@ class SettingsDialog(QDialog):
         self.model_edit.setPlaceholderText(DEFAULT_MODEL)
         self.timeout_spin = QSpinBox()
         self.timeout_spin.setRange(10, 900)
-        self.timeout_spin.setSuffix(" s")
+        self.timeout_spin.setSuffix(" másodperc")
         self.timeout_spin.setValue(self._settings.ollama_timeout)
         self.timeout_spin.setToolTip(
             "Legalább ennyit vár a program. Több diánál magától tovább vár."
@@ -142,9 +142,9 @@ class SettingsDialog(QDialog):
         row.addWidget(self.check_button)
         row.addWidget(self.check_status, 1)
 
-        form.addRow("Szerver URL", self.url_edit)
-        form.addRow("Modell", self.model_edit)
-        form.addRow("Legrövidebb várakozás", self.timeout_spin)
+        form.addRow("Az Ollama címe", self.url_edit)
+        form.addRow("AI-modell", self.model_edit)
+        form.addRow("Várakozás legalább", self.timeout_spin)
         form.addRow("", row)
         return group
 
@@ -179,13 +179,13 @@ class SettingsDialog(QDialog):
         self.width_spin = QSpinBox()
         self.width_spin.setRange(320, 3840)
         self.width_spin.setSingleStep(80)
-        self.width_spin.setSuffix(" px")
+        self.width_spin.setSuffix(" képpont")
         self.width_spin.setValue(self._settings.image_max_width)
 
         self.height_spin = QSpinBox()
         self.height_spin.setRange(180, 2160)
         self.height_spin.setSingleStep(80)
-        self.height_spin.setSuffix(" px")
+        self.height_spin.setSuffix(" képpont")
         self.height_spin.setValue(self._settings.image_max_height)
 
         self.quality_slider = QSlider(Qt.Orientation.Horizontal)
@@ -205,8 +205,8 @@ class SettingsDialog(QDialog):
         self.format_combo.addItems(["webp", "jpeg", "png"])
         self.format_combo.setCurrentText(self._settings.image_format)
 
-        form.addRow("Max. szélesség", self.width_spin)
-        form.addRow("Max. magasság", self.height_spin)
+        form.addRow("Legnagyobb szélesség", self.width_spin)
+        form.addRow("Legnagyobb magasság", self.height_spin)
         form.addRow("Minőség", quality_row)
         form.addRow("Formátum", self.format_combo)
         return group
@@ -235,14 +235,14 @@ class SettingsDialog(QDialog):
         ui_index = self.ui_theme_combo.findData(self._settings.ui_theme)
         self.ui_theme_combo.setCurrentIndex(max(0, ui_index))
 
-        self.remove_metadata = QCheckBox("Képek metaadatainak eltávolítása (ajánlott)")
+        self.remove_metadata = QCheckBox("Rejtett adatok (például hely) törlése a képekből")
         self.remove_metadata.setChecked(True)
         self.remove_metadata.setEnabled(False)
-        self.remove_metadata.setToolTip("Az optimalizálás mindig eltávolítja az EXIF/GPS adatokat.")
+        self.remove_metadata.setToolTip("Ezt a program mindig elvégzi.")
 
-        form.addRow("Dia téma", self.theme_combo)
-        form.addRow("Felület", self.ui_theme_combo)
-        form.addRow("Nyelv", self.language_combo)
+        form.addRow("A diák színvilága", self.theme_combo)
+        form.addRow("A program színei", self.ui_theme_combo)
+        form.addRow("A diák nyelve", self.language_combo)
         form.addRow("", self.remove_metadata)
         return group
 

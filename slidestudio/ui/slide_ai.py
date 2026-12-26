@@ -6,6 +6,7 @@ from PySide6.QtCore import QThread, Signal
 from PySide6.QtWidgets import QWidget
 
 from ..config import Settings
+from ..errors import friendly_error
 from ..llm import OllamaClient
 from ..llm.generator import SlideAssistant, SlideEditRequest
 
@@ -29,7 +30,7 @@ class SlideAIWorker(QThread):
             client = OllamaClient.from_settings(self.settings)
             slide = SlideAssistant(client).edit(self.request)
         except Exception as exc:  # a felületnek minden hibát meg kell jelenítenie
-            self.failed.emit(str(exc))
+            self.failed.emit(friendly_error(exc))
             return
         self.succeeded.emit(slide, self.request.action)
 

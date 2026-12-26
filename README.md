@@ -282,6 +282,7 @@ export nem függ a hálózattól. A fotós/forrás adat a dia `image_credit` mez
 main.py                     belépési pont, felület-téma betöltése
 slidestudio/
   config.py                 Settings (.env betöltés/mentés, határok, mappák)
+  errors.py                 magyar hibaszövegek megoldási javaslattal, napló
   history.py                visszavonás/újra verem (Qt nélkül, tesztelhető)
   project.py                .diastudio.json mentés/betöltés beágyazott képekkel
   slide_plan.py             mi kerül a diára: a négy megjelenítő közös alapja
@@ -311,7 +312,12 @@ slidestudio/
     styles.py               kompatibilitási belépő (APP_STYLESHEET)
     widgets.py              vizuális elrendezés-választó, színmező, címkék
     preview.py              közös diarajzoló, zoom, helyben szerkesztés, miniatűr
-    main_window.py          a főablak: diasor állapota, mezők, előnézet
+    main_window.py          a főablak: diasor állapota, a négy lépés váltása, szerkesztő
+    steps.py                lépéssáv és üres állapot
+    topic_page.py           1. lépés: téma és beállítások
+    outline_page.py         2. lépés: vázlat
+    export_page.py          4. lépés: export
+    ai_help.py              útmutató az AI beállításához
     controllers/            projekt-, mentés-, AI- és exportvezérlő
     image_dialog.py         vízjelmentes képkereső rács letöltéssel
     presenter.py            teljes képernyős előadói nézet

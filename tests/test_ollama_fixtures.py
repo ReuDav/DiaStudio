@@ -14,7 +14,7 @@ import pytest
 
 from slidestudio.llm.generator import GenerationRequest, build_prompt, finalize_deck
 from slidestudio.llm.parser import parse_deck
-from slidestudio.models import Layout
+from slidestudio.models import Deck, Layout
 
 FIXTURE_DIR = Path(__file__).parent / "fixtures" / "ollama"
 
@@ -60,7 +60,8 @@ def test_prompt_has_not_drifted(path: Path) -> None:
 def test_recorded_answer_still_parses_to_the_same_deck(path: Path) -> None:
     data = RECORDED[path]
     deck = finalize_deck(parse_deck(data["raw"]), GenerationRequest(**data["request"]))
-    assert deck.model_dump(mode="json") == data["deck"]
+    # A felvétel óta a modell új, alapértékű mezőkkel bővülhetett.
+    assert deck == Deck.from_stored(data["deck"])
 
 
 @needs_fixtures
