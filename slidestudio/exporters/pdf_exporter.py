@@ -12,13 +12,88 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageOps
 
+from .. import slide_plan as sp
 from ..models import Deck, Layout, Slide
+from ..slide_plan import Block, FlowStyle, Step, flow, plan_slide
 from ..templates.themes import SlidePalette, Theme, slide_palette
 from ..utils import find_font, hex_to_rgb
 from .common import ExportResult, write_pdf
 from .html_exporter import build_document
 
 PAGE_W, PAGE_H = 1280, 720
+MARGIN_X = 84
+IMAGE_BOX = (470, 520)
+IMAGE_GAP = COLUMN_GAP = 56
+
+_POINTS = Step(19, gap=30, inset=180)
+_HEAD_RULE = Step(50, at=66, height=4)
+_HEAD_TITLE = Step(38, at=98, inset=120, bold=True, line_gap=1.15)
+_IMAGE = FlowStyle(
+    0,
+    {
+        sp.IMAGE: Step(at=98),
+        sp.TITLE: Step(34, at=214, bold=True, line_gap=1.18),
+        sp.BULLETS: Step(19, gap=34),
+    },
+)
+
+_STYLES: dict[Layout, FlowStyle] = {
+    Layout.TITLE: FlowStyle(
+        214,
+        {
+            sp.RULE: Step(56, at=0, height=5),
+            sp.TITLE: Step(52, at=44, inset=120, bold=True, line_gap=1.12),
+            sp.SUBTITLE: Step(24, gap=24, inset=180, color="muted", line_gap=1.35),
+            sp.AUTHOR: Step(16, gap=26, inset=180, color="muted", line_gap=1.3),
+            sp.BULLETS: _POINTS,
+        },
+        raised_top=110,
+    ),
+    Layout.SECTION: FlowStyle(
+        250,
+        {
+            sp.NUMBER: Step(16, at=0, color="accent", bold=True, line_gap=1.2),
+            sp.RULE: Step(56, at=42, height=5),
+            sp.TITLE: Step(44, at=80, inset=160, bold=True, line_gap=1.15),
+            sp.LEDE: Step(19, at=210, inset=220, color="muted", line_gap=1.4),
+            sp.BULLETS: _POINTS,
+        },
+        raised_top=120,
+    ),
+    Layout.QUOTE: FlowStyle(
+        148,
+        {
+            sp.QUOTE_MARK: Step(72, at=0, color="accent", bold=True, line_gap=1.0),
+            sp.QUOTE: Step(32, at=120, inset=140, line_gap=1.32),
+            sp.SOURCE: Step(16, at=412, inset=140, color="muted", line_gap=1.3),
+        },
+    ),
+    Layout.CLOSING: FlowStyle(
+        286,
+        {
+            sp.RULE: Step(56, at=0, height=5),
+            sp.TITLE: Step(46, at=40, inset=140, bold=True, line_gap=1.15),
+            sp.LEDE: Step(19, gap=22, inset=220, color="muted", line_gap=1.4),
+            sp.BULLETS: _POINTS,
+            sp.AUTHOR: Step(16, gap=34, inset=220, color="muted", line_gap=1.3),
+        },
+        raised_top=120,
+    ),
+    Layout.IMAGE_LEFT: _IMAGE,
+    Layout.IMAGE_RIGHT: _IMAGE,
+    Layout.TWO_COLUMN: FlowStyle(
+        0,
+        {sp.RULE: _HEAD_RULE, sp.TITLE: _HEAD_TITLE, sp.COLUMNS: Step(19, gap=42)},
+    ),
+    Layout.CONTENT: FlowStyle(
+        0,
+        {
+            sp.RULE: _HEAD_RULE,
+            sp.TITLE: _HEAD_TITLE,
+            sp.BULLETS: Step(21, gap=42, inset=200),
+        },
+    ),
+}
 
 
 class PdfExportError(RuntimeError):
@@ -72,107 +147,63 @@ def render_slide_image(
     palette = slide_palette(theme, slide)
     image = Image.new("RGB", (PAGE_W, PAGE_H), hex_to_rgb(palette.background))
     draw = ImageDraw.Draw(image)
-    margin_x, margin_y = 84, 66
+    margin_x = MARGIN_X
     width = PAGE_W - 2 * margin_x
-    ink = hex_to_rgb(palette.ink)
-    muted = hex_to_rgb(palette.muted)
-    accent = hex_to_rgb(palette.accent)
+    colors = {
+        name: hex_to_rgb(getattr(palette, name)) for name in ("ink", "muted", "accent")
+    }
+    ink, muted, accent = colors["ink"], colors["muted"], colors["accent"]
+    plan = plan_slide(slide, deck, index)
+    x = margin_x
+    if sp.IMAGE in plan.roles:
+        image_w, image_h = IMAGE_BOX
+        image_x = margin_x if plan.image_left else PAGE_W - margin_x - image_w
+        x += image_w + IMAGE_GAP if plan.image_left else 0
+        width -= image_w + IMAGE_GAP
 
-    def title_font(size: int):
-        return find_font(size, bold=True)
-
-    def body_font(size: int):
-        return find_font(size, bold=False)
-
-    if slide.layout is Layout.TITLE:
-        # Vázlatpontokkal feljebb kezdünk, hogy a felsorolás is kiférjen.
-        y = 110 if slide.bullets else 214
-        draw.rectangle([margin_x, y, margin_x + 56, y + 5], fill=accent)
-        y += 44
-        y = _draw_paragraph(draw, slide.title, title_font(52), margin_x, y, width - 120, ink, 1.12)
-        if deck.subtitle:
-            y = _draw_paragraph(draw, deck.subtitle, body_font(24), margin_x, y + 24, width - 180, muted, 1.35)
-        if deck.author:
-            y = _draw_paragraph(draw, deck.author, body_font(16), margin_x, y + 26, width - 180, muted, 1.3)
-        _draw_bullets(draw, slide.bullets, body_font(19), margin_x, y + 30, width - 180, ink, accent)
-
-    elif slide.layout is Layout.SECTION:
-        several = len(slide.bullets) > 1
-        y = 120 if several else 250
-        _draw_paragraph(draw, f"{index + 1:02d}", title_font(16), margin_x, y, width, accent, 1.2)
-        y += 42
-        draw.rectangle([margin_x, y, margin_x + 56, y + 5], fill=accent)
-        y += 38
-        title_end = _draw_paragraph(draw, slide.title, title_font(44), margin_x, y, width - 160, ink, 1.15)
-        if several:
-            _draw_bullets(draw, slide.bullets, body_font(19), margin_x, title_end + 30, width - 180, ink, accent)
-        elif slide.bullets:
-            _draw_paragraph(draw, slide.bullets[0], body_font(19), margin_x, y + 130, width - 220, muted, 1.4)
-
-    elif slide.layout is Layout.QUOTE:
-        _draw_paragraph(draw, "\u201c", title_font(72), margin_x, 148, 80, accent, 1.0)
-        quote_text = " ".join(slide.bullets) or slide.notes or slide.title
-        _draw_paragraph(draw, quote_text, body_font(32), margin_x, 268, width - 140, ink, 1.32)
-        _draw_paragraph(draw, slide.title, body_font(16), margin_x, 560, width - 140, muted, 1.3)
-
-    elif slide.layout is Layout.CLOSING:
-        several = len(slide.bullets) > 1
-        y = 120 if several else 286
-        draw.rectangle([margin_x, y, margin_x + 56, y + 5], fill=accent)
-        y += 40
-        y = _draw_paragraph(draw, slide.title, title_font(46), margin_x, y, width - 140, ink, 1.15)
-        if several:
-            y = _draw_bullets(draw, slide.bullets, body_font(19), margin_x, y + 30, width - 180, ink, accent)
-        elif slide.bullets:
-            y = _draw_paragraph(draw, slide.bullets[0], body_font(19), margin_x, y + 22, width - 220, muted, 1.4)
-        if deck.author:
-            _draw_paragraph(draw, deck.author, body_font(16), margin_x, y + 34, width - 220, muted, 1.3)
-
-    elif slide.layout in (Layout.IMAGE_LEFT, Layout.IMAGE_RIGHT):
-        image_w, image_h = 470, 520
-        if slide.layout is Layout.IMAGE_LEFT:
-            image_x, text_x = margin_x, margin_x + image_w + 56
-        else:
-            image_x, text_x = PAGE_W - margin_x - image_w, margin_x
-        text_w = width - image_w - 56
-        _draw_image_box(
-            image,
-            slide.image_path,
-            palette,
-            (image_x, margin_y + 32, image_w, image_h),
-            contain=str(slide.image_fit) == "contain",
-        )
-        y = 214
-        y = _draw_paragraph(draw, slide.title, title_font(34), text_x, y, text_w, ink, 1.18)
-        _draw_bullets(draw, slide.bullets, body_font(19), text_x, y + 34, text_w, ink, accent)
-
-    elif slide.layout is Layout.TWO_COLUMN:
-        draw.rectangle([margin_x, margin_y, margin_x + 50, margin_y + 4], fill=accent)
-        y = _draw_paragraph(draw, slide.title, title_font(38), margin_x, margin_y + 32, width - 120, ink, 1.15)
-        gap = 56
-        column_w = (width - gap) // 2
-        half = (len(slide.bullets) + 1) // 2
-        _draw_bullets(draw, slide.bullets[:half], body_font(19), margin_x, y + 42, column_w, ink, accent)
-        _draw_bullets(
-            draw,
-            slide.bullets[half:],
-            body_font(19),
-            margin_x + column_w + gap,
-            y + 42,
-            column_w,
-            ink,
-            accent,
+    def paint(block: Block, step: Step, top: int) -> int:
+        room = width - step.inset
+        if block.role == sp.RULE:
+            draw.rectangle([x, top, x + step.size, top + step.height], fill=accent)
+            return top
+        if block.role == sp.IMAGE:
+            _draw_image_box(
+                image,
+                slide.image_path,
+                palette,
+                (image_x, top, image_w, image_h),
+                contain=str(slide.image_fit) == "contain",
+            )
+            return top
+        font = find_font(step.size, bold=step.bold)
+        if block.role == sp.BULLETS:
+            return _draw_bullets(draw, list(block.items), font, x, top, room, ink, accent)
+        if block.role == sp.COLUMNS:
+            column_w = (width - COLUMN_GAP) // 2
+            return max(
+                _draw_bullets(
+                    draw,
+                    list(items),
+                    font,
+                    x + column * (column_w + COLUMN_GAP),
+                    top,
+                    column_w,
+                    ink,
+                    accent,
+                )
+                for column, items in enumerate(block.columns)
+            )
+        return _draw_paragraph(
+            draw, block.text, font, x, top, room, colors[step.color], step.line_gap
         )
 
-    else:
-        draw.rectangle([margin_x, margin_y, margin_x + 50, margin_y + 4], fill=accent)
-        y = _draw_paragraph(draw, slide.title, title_font(38), margin_x, margin_y + 32, width - 120, ink, 1.15)
-        _draw_bullets(draw, slide.bullets, body_font(21), margin_x, y + 42, width - 200, ink, accent)
+    for _ in flow(plan, _STYLES[slide.layout], paint):
+        pass
 
     _draw_paragraph(
         draw,
         f"{index + 1} / {total}",
-        body_font(13),
+        find_font(13),
         PAGE_W - margin_x - 90,
         PAGE_H - 42,
         90,

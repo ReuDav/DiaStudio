@@ -20,7 +20,9 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QLineEdit, QPlainTextEdit, QWidget
 
+from .. import slide_plan as sp
 from ..models import Deck, Layout, Slide
+from ..slide_plan import Block, FlowStyle, Step, flow, plan_slide
 from ..templates.themes import Theme, slide_palette
 
 BASE_W, BASE_H = 1280.0, 720.0
@@ -161,6 +163,83 @@ def _draw_image(
     painter.restore()
 
 
+_RULE = Step(56, at=0, height=4)
+_POINTS = Step(17, gap=30, inset=180)
+_LEDE = Step(16, gap=24, inset=220, color="muted")
+_HEAD = {
+    sp.RULE: Step(50, at=72, height=3),
+    sp.TITLE: Step(34, at=100, inset=100, bold=True, line_gap=1.18),
+    sp.BULLETS: Step(20, gap=34, inset=160),
+}
+_IMAGE = FlowStyle(
+    0,
+    {
+        sp.IMAGE: Step(at=96),
+        sp.TITLE: Step(30, at=206, bold=True, line_gap=1.2),
+        sp.BULLETS: Step(17, gap=30),
+    },
+)
+
+# Betűméretek és távolságok az 1280×720-as rácsban.
+_STYLES: dict[Layout, FlowStyle] = {
+    Layout.TITLE: FlowStyle(
+        230,
+        {
+            sp.RULE: _RULE,
+            sp.TITLE: Step(50, at=44, inset=140, bold=True, line_gap=1.14),
+            sp.SUBTITLE: Step(21, gap=24, inset=200, color="muted", line_gap=1.35),
+            sp.AUTHOR: Step(13, gap=26, inset=200, color="muted"),
+            sp.BULLETS: _POINTS,
+        },
+        raised_top=110,
+    ),
+    Layout.SECTION: FlowStyle(
+        236,
+        {
+            sp.NUMBER: Step(13, at=0, color="accent", bold=True),
+            sp.RULE: Step(56, at=40, height=4),
+            sp.TITLE: Step(40, at=68, inset=140, bold=True, line_gap=1.16),
+            sp.LEDE: _LEDE,
+            sp.BULLETS: _POINTS,
+        },
+        raised_top=120,
+    ),
+    Layout.QUOTE: FlowStyle(
+        148,
+        {
+            sp.QUOTE_MARK: Step(66, at=0, color="accent", bold=True),
+            sp.QUOTE: Step(30, at=92, inset=170, line_gap=1.3),
+            sp.SOURCE: Step(13, gap=26, inset=170, color="muted"),
+        },
+    ),
+    Layout.CLOSING: FlowStyle(
+        268,
+        {
+            sp.RULE: _RULE,
+            sp.TITLE: Step(42, at=44, inset=140, bold=True, line_gap=1.16),
+            sp.LEDE: Step(16, gap=22, inset=220, color="muted"),
+            sp.BULLETS: _POINTS,
+            sp.AUTHOR: Step(13, gap=24, inset=220, color="muted"),
+        },
+        raised_top=120,
+    ),
+    Layout.IMAGE_LEFT: _IMAGE,
+    Layout.IMAGE_RIGHT: _IMAGE,
+    Layout.TWO_COLUMN: FlowStyle(
+        0,
+        {
+            sp.RULE: Step(50, at=72, height=3),
+            sp.TITLE: Step(33, at=100, inset=100, bold=True, line_gap=1.18),
+            sp.COLUMNS: Step(18, gap=34),
+        },
+    ),
+    Layout.CONTENT: FlowStyle(0, _HEAD),
+}
+# Üres felsorolásnál is maradjon ekkora kattintható hely.
+_BODY_MIN = {Layout.CONTENT: 64, Layout.TWO_COLUMN: 64}
+_IMAGE_W, _IMAGE_H, _IMAGE_GAP, _COLUMN_GAP = 470, 510, 52, 56
+
+
 def paint_slide(
     painter: QPainter,
     rect: QRectF,
@@ -171,186 +250,82 @@ def paint_slide(
 ) -> tuple[QRectF | None, QRectF | None]:
     """A dia kirajzolása; visszaadja a címsor és a törzs kattintható téglalapját."""
     palette = slide_palette(theme, slide)
+    plan = plan_slide(slide, deck, index)
     s = rect.width() / BASE_W
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(QColor(palette.background))
     painter.drawRect(rect)
 
-    ink = QColor(palette.ink)
-    muted = QColor(palette.muted)
-    accent = QColor(palette.accent)
-    surface = QColor(palette.surface)
-
+    colors = {name: QColor(getattr(palette, name)) for name in ("ink", "muted", "accent")}
+    ink, accent = colors["ink"], colors["accent"]
     x = rect.x() + 84 * s
     width = rect.width() - 168 * s
-    title_hit: QRectF | None = None
-    body_hit: QRectF | None = None
+    if sp.IMAGE in plan.roles:
+        image_w = _IMAGE_W * s
+        image_x = x if plan.image_left else rect.right() - 84 * s - image_w
+        x += image_w + _IMAGE_GAP * s if plan.image_left else 0
+        width -= image_w + _IMAGE_GAP * s
 
-    def rule(y: float, w: float = 48.0, h: float = 3.0) -> None:
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(accent)
-        painter.drawRect(QRectF(x, y, w * s, max(1.0, h * s)))
-
-    def text(
-        value: str,
-        ty: float,
-        size: float,
-        color: QColor,
-        max_width: float,
-        *,
-        bold: bool = False,
-        line_gap: float = 1.32,
-        max_lines: int | None = None,
-        tx: float | None = None,
-    ) -> float:
+    def draw(block: Block, step: Step, top: float) -> float:
+        room = width - step.inset * s
+        if block.role == sp.RULE:
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(accent)
+            painter.drawRect(QRectF(x, top, step.size * s, max(1.0, step.height * s)))
+            return top
+        if block.role == sp.IMAGE:
+            target = QRectF(image_x, top, image_w, _IMAGE_H * s)
+            _draw_image(painter, slide, target, QColor(palette.surface), accent)
+            return top
+        if block.role == sp.BULLETS:
+            return _draw_bullets(
+                painter, list(block.items), x, top, room, step.size * s, ink, accent
+            )
+        if block.role == sp.COLUMNS:
+            column_w = (width - _COLUMN_GAP * s) / 2
+            return max(
+                _draw_bullets(
+                    painter,
+                    list(items),
+                    x + column * (column_w + _COLUMN_GAP * s),
+                    top,
+                    column_w,
+                    step.size * s,
+                    ink,
+                    accent,
+                )
+                for column, items in enumerate(block.columns)
+            )
         return _draw_text(
             painter,
-            value,
-            x if tx is None else tx,
-            ty,
-            max_width,
-            size * s,
-            color,
-            bold,
-            line_gap,
-            max_lines,
-        )
-
-    def points(top: float) -> QRectF:
-        """A nyitó, fejezet- és záró dia pontjai; a kattintható területet adja vissza."""
-        end = _draw_bullets(
-            painter, slide.bullets, x, top, width - 180 * s, 17 * s, ink, accent
-        )
-        return QRectF(x, top, width - 180 * s, max(48 * s, end - top))
-
-    several = len(slide.bullets) > 1
-
-    if slide.layout is Layout.TITLE:
-        # Vázlatpontokkal feljebb kezdünk, hogy a felsorolás is kiférjen.
-        y = rect.y() + (110 if slide.bullets else 230) * s
-        rule(y, 56, 4)
-        y += 44 * s
-        top = y
-        y = text(slide.title, y, 50, ink, width - 140 * s, bold=True, line_gap=1.14)
-        title_hit = QRectF(x, top, width - 140 * s, max(1.0, y - top))
-        subtitle = (deck.subtitle if deck else "") or ""
-        if subtitle:
-            y = text(subtitle, y + 24 * s, 21, muted, width - 200 * s, line_gap=1.35)
-        if deck and deck.author:
-            y = text(deck.author, y + 26 * s, 13, muted, width - 200 * s)
-        if slide.bullets:
-            body_hit = points(y + 30 * s)
-
-    elif slide.layout is Layout.SECTION:
-        y = rect.y() + (120 if several else 236) * s
-        text(f"{index + 1:02d}", y, 13, accent, width, bold=True)
-        rule(y + 40 * s, 56, 4)
-        y += 68 * s
-        top = y
-        y = text(slide.title, y, 40, ink, width - 140 * s, bold=True, line_gap=1.16)
-        title_hit = QRectF(x, top, width - 140 * s, max(1.0, y - top))
-        if several:
-            body_hit = points(y + 30 * s)
-        elif slide.bullets:
-            text(slide.bullets[0], y + 24 * s, 16, muted, width - 220 * s)
-
-    elif slide.layout is Layout.QUOTE:
-        y = rect.y() + 148 * s
-        text("\u201c", y, 66, accent, width, bold=True)
-        quote = " ".join(slide.bullets) or slide.notes or slide.title
-        y += 92 * s
-        top = y
-        y = text(quote, y, 30, ink, width - 170 * s, line_gap=1.3)
-        body_hit = QRectF(x, top, width - 170 * s, max(1.0, y - top))
-        top = y + 26 * s
-        y = text(slide.title, top, 13, muted, width - 170 * s)
-        title_hit = QRectF(x, top, width - 170 * s, max(1.0, y - top))
-
-    elif slide.layout is Layout.CLOSING:
-        y = rect.y() + (120 if several else 268) * s
-        rule(y, 56, 4)
-        y += 44 * s
-        top = y
-        y = text(slide.title, y, 42, ink, width - 140 * s, bold=True, line_gap=1.16)
-        title_hit = QRectF(x, top, width - 140 * s, max(1.0, y - top))
-        if several:
-            body_hit = points(y + 30 * s)
-            y = body_hit.bottom()
-        elif slide.bullets:
-            y = text(slide.bullets[0], y + 22 * s, 16, muted, width - 220 * s)
-        if deck and deck.author:
-            text(deck.author, y + 24 * s, 13, muted, width - 220 * s)
-
-    elif slide.layout in (Layout.IMAGE_LEFT, Layout.IMAGE_RIGHT):
-        image_left = slide.layout is Layout.IMAGE_LEFT
-        image_w, image_h = 470 * s, 510 * s
-        image_x = x if image_left else rect.right() - 84 * s - image_w
-        image_y = rect.y() + 96 * s
-        text_x = x + (image_w + 52 * s if image_left else 0)
-        text_w = width - image_w - 52 * s
-        _draw_image(
-            painter, slide, QRectF(image_x, image_y, image_w, image_h), surface, accent
-        )
-        top = rect.y() + 206 * s
-        y = _draw_text(
-            painter, slide.title, text_x, top, text_w, 30 * s, ink, True, 1.2
-        )
-        title_hit = QRectF(text_x, top, text_w, max(1.0, y - top))
-        body_start = y + 30 * s
-        body_end = _draw_bullets(
-            painter, slide.bullets, text_x, body_start, text_w, 17 * s, ink, accent
-        )
-        body_hit = QRectF(
-            text_x, body_start, text_w, max(48 * s, body_end - body_start)
-        )
-
-    elif slide.layout is Layout.TWO_COLUMN:
-        rule(rect.y() + 72 * s, 50, 3)
-        top = rect.y() + 100 * s
-        y = text(slide.title, top, 33, ink, width - 100 * s, bold=True, line_gap=1.18)
-        title_hit = QRectF(x, top, width - 100 * s, max(1.0, y - top))
-        column_gap = 56 * s
-        column_w = (width - column_gap) / 2
-        half = (len(slide.bullets) + 1) // 2
-        body_start = y + 34 * s
-        left_end = _draw_bullets(
-            painter, slide.bullets[:half], x, body_start, column_w, 18 * s, ink, accent
-        )
-        right_end = _draw_bullets(
-            painter,
-            slide.bullets[half:],
-            x + column_w + column_gap,
-            body_start,
-            column_w,
-            18 * s,
-            ink,
-            accent,
-        )
-        body_hit = QRectF(
+            block.text,
             x,
-            body_start,
-            width,
-            max(64 * s, max(left_end, right_end) - body_start),
+            top,
+            room,
+            step.size * s,
+            colors[step.color],
+            step.bold,
+            step.line_gap,
         )
 
-    else:
-        rule(rect.y() + 72 * s, 50, 3)
-        top = rect.y() + 100 * s
-        y = text(
-            slide.title, top, 34, ink, width - 100 * s, bold=True, line_gap=1.18
-        )
-        title_hit = QRectF(x, top, width - 100 * s, max(1.0, y - top))
-        body_start = y + 34 * s
-        body_end = _draw_bullets(
-            painter, slide.bullets, x, body_start, width - 160 * s, 20 * s, ink, accent
-        )
-        body_hit = QRectF(
-            x, body_start, width - 160 * s, max(64 * s, body_end - body_start)
-        )
+    # A kattintható területek: a cím és a törzs helyben szerkeszthető.
+    quote = slide.layout is Layout.QUOTE
+    title_role = sp.SOURCE if quote else sp.TITLE
+    body_roles = (sp.QUOTE,) if quote else (sp.BULLETS, sp.COLUMNS)
+    title_hit: QRectF | None = None
+    body_hit: QRectF | None = None
+    style = _STYLES[slide.layout]
+    for block, top, bottom in flow(plan, style, draw, base=rect.y(), scale=s):
+        room = width - style.steps[block.role].inset * s
+        if block.role == title_role:
+            title_hit = QRectF(x, top, room, max(1.0, bottom - top))
+        elif block.role in body_roles:
+            least = 1.0 if quote else _BODY_MIN.get(slide.layout, 48) * s
+            body_hit = QRectF(x, top, room, max(least, bottom - top))
 
     total = len(deck.slides) if deck else 1
     painter.setFont(_font(11 * s))
-    painter.setPen(muted)
+    painter.setPen(colors["muted"])
     painter.drawText(
         QRectF(rect.right() - 180 * s, rect.bottom() - 44 * s, 120 * s, 20 * s),
         Qt.AlignmentFlag.AlignRight,

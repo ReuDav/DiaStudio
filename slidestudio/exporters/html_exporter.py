@@ -10,7 +10,9 @@ from __future__ import annotations
 from pathlib import Path
 
 from ..images.providers import attributed_url, provider_label
+from .. import slide_plan as sp
 from ..models import Deck, Layout, Slide
+from ..slide_plan import Block, plan_slide
 from ..templates.themes import Theme, slide_palette
 from .common import ExportResult, escape, image_data_uri, safe_filename
 
@@ -321,7 +323,7 @@ h1 + .bullets, .lede + .bullets {{ margin-top: clamp(16px, 2vw, 26px); }}
 
 def _render_slide(deck: Deck, slide: Slide, index: int, total: int, theme: Theme) -> str:
     layout_class = _LAYOUT_CLASS.get(slide.layout, "layout-content")
-    body = _render_body(deck, slide, index, total)
+    body = _render_body(deck, slide, index)
     notes = f'\n  <aside class="notes">{escape(slide.notes)}</aside>' if slide.notes else ""
     style = _slide_style(slide, theme)
     style_attr = f' style="{style}"' if style else ""
@@ -352,93 +354,78 @@ def _slide_style(slide: Slide, theme: Theme) -> str:
     return ";".join(parts)
 
 
-def _render_body(deck: Deck, slide: Slide, index: int, total: int) -> str:
-    title = escape(slide.title)
-    bullets = slide.bullets
-    bullet_html = "".join(f"<li>{escape(b)}</li>" for b in bullets)
+_BIG_TITLE = (Layout.TITLE, Layout.SECTION, Layout.CLOSING)
 
-    if slide.layout is Layout.TITLE:
-        eyebrow = escape(deck.title) if deck.title and deck.title != slide.title else ""
-        return (
-            '<div class="rule"></div>'
-            f"{f'<p class=\"eyebrow\">{eyebrow}</p>' if eyebrow else ''}"
-            f"<h1>{title}</h1>"
-            f"{f'<p class=\"lede\">{escape(deck.subtitle)}</p>' if deck.subtitle else ''}"
-            f"{f'<ul class=\"bullets\">{bullet_html}</ul>' if bullet_html else ''}"
-            f"{f'<p class=\"byline\">{escape(deck.author)}</p>' if deck.author else ''}"
-        )
 
-    if slide.layout is Layout.SECTION:
-        return (
-            f'<p class="eyebrow">{index:02d}</p>'
-            f"<h1>{title}</h1>"
-            f"{f'<ul class=\"bullets\">{bullet_html}</ul>' if bullet_html else ''}"
-        )
+def _bullet_list(items: tuple[str, ...]) -> str:
+    lines = "".join(f"<li>{escape(item)}</li>" for item in items)
+    return f'<ul class="bullets">{lines}</ul>'
 
-    if slide.layout is Layout.QUOTE:
-        quote_text = " ".join(bullets) if bullets else (slide.notes or "")
-        return (
-            '<blockquote>'
-            '<div class="mark">&ldquo;</div>'
-            f"<p>{escape(quote_text) or title}</p>"
-            f"<div class=\"source\">{title}</div>"
-            "</blockquote>"
-        )
 
-    if slide.layout is Layout.CLOSING:
-        # Egy pont alcímként áll, több pont felsorolásként – egyik sem veszhet el.
-        points = (
-            f'<ul class="bullets">{bullet_html}</ul>'
-            if len(bullets) > 1
-            else f'<p class="lede">{escape(bullets[0])}</p>'
-            if bullets
-            else ""
-        )
-        return (
-            '<div class="rule"></div>'
-            f"<h1>{title}</h1>"
-            f"{points}"
-            f"{f'<p class=\"byline\">{escape(deck.author)}</p>' if deck.author else ''}"
-        )
+def _fragment(block: Block, layout: Layout) -> str:
+    """Egy építőelem HTML-je. Új elemet itt is fel kell venni (teszt őrzi)."""
+    text = escape(block.text)
+    role = block.role
+    if role == sp.RULE:
+        # A fejezetdián a sorszám áll a díszvonal helyén.
+        return "" if layout is Layout.SECTION else '<div class="rule"></div>'
+    if role == sp.NUMBER:
+        return f'<p class="eyebrow">{text}</p>'
+    if role == sp.TITLE:
+        tag = "h1" if layout in _BIG_TITLE else "h2"
+        return f"<{tag}>{text}</{tag}>"
+    if role == sp.SUBTITLE:
+        return f'<p class="lede">{text}</p>'
+    if role == sp.AUTHOR:
+        return f'<p class="byline">{text}</p>'
+    if role == sp.LEDE:
+        if layout is Layout.SECTION:
+            return _bullet_list((block.text,))
+        return f'<p class="lede">{text}</p>'
+    if role == sp.BULLETS:
+        return _bullet_list(block.items) if block.items else ""
+    if role == sp.COLUMNS:
+        left, right = block.columns
+        return f'<div class="columns">{_bullet_list(left)}{_bullet_list(right)}</div>'
+    if role == sp.QUOTE_MARK:
+        return '<div class="mark">&ldquo;</div>'
+    if role == sp.QUOTE:
+        return f"<p>{text}</p>"
+    if role == sp.SOURCE:
+        return f'<div class="source">{text}</div>'
+    raise ValueError(f"Ismeretlen diaelem: {role}")
 
-    if slide.layout is Layout.TWO_COLUMN:
-        half = (len(bullets) + 1) // 2
-        left = "".join(f"<li>{escape(b)}</li>" for b in bullets[:half])
-        right = "".join(f"<li>{escape(b)}</li>" for b in bullets[half:])
-        return (
-            '<div class="rule"></div>'
-            f"<h2>{title}</h2>"
-            '<div class="columns">'
-            f'<ul class="bullets">{left}</ul>'
-            f'<ul class="bullets">{right}</ul>'
-            "</div>"
-        )
 
-    if slide.layout in (Layout.IMAGE_LEFT, Layout.IMAGE_RIGHT):
-        # Unsplash-előírás: a fotót a szolgáltató CDN-jéről kell beilleszteni
-        # (hotlink); a helyi, optimalizált másolat csak tartalék, ha nincs URL.
-        source_url = (slide.image_url or "").strip()
-        image = escape(source_url) if source_url else image_data_uri(slide.image_path)
-        fit_class = "fit-contain" if str(slide.image_fit) == "contain" else "fit-cover"
-        figure = (
-            f'<figure class="{fit_class}"><img src="{image}" '
-            f'alt="{escape(slide.image_query or slide.title)}"></figure>'
-            if image
-            else '<figure aria-hidden="true"></figure>'
-        )
+def _render_body(deck: Deck, slide: Slide, index: int) -> str:
+    plan = plan_slide(slide, deck, index - 1)
+    layout = slide.layout
+    parts = [
+        _fragment(block, layout) for block in plan.author_last() if block.role != sp.IMAGE
+    ]
+    if layout is Layout.TITLE and deck.title and deck.title != slide.title:
+        parts.insert(1, f'<p class="eyebrow">{escape(deck.title)}</p>')
+    body = "".join(parts)
+    if layout is Layout.QUOTE:
+        return f"<blockquote>{body}</blockquote>"
+    if sp.IMAGE in plan.roles:
         return (
-            '<div class="image-grid">'
-            f"<div><h2>{title}</h2>"
-            f"{f'<ul class=\"bullets\">{bullet_html}</ul>' if bullet_html else ''}</div>"
-            f"{figure}"
-            "</div>"
+            f'<div class="image-grid"><div>{body}</div>{_figure(slide)}</div>'
             f"{_photo_caption(slide)}"
         )
+    return body
 
+
+def _figure(slide: Slide) -> str:
+    # Unsplash-előírás: a fotót a szolgáltató CDN-jéről kell beilleszteni
+    # (hotlink); a helyi, optimalizált másolat csak tartalék, ha nincs URL.
+    source_url = (slide.image_url or "").strip()
+    image = escape(source_url) if source_url else image_data_uri(slide.image_path)
+    if not image:
+        return '<figure aria-hidden="true"></figure>'
+    fit_class = "fit-contain" if str(slide.image_fit) == "contain" else "fit-cover"
     return (
-        '<div class="rule"></div>'
-        f"<h2>{title}</h2>"
-        f"{f'<ul class=\"bullets\">{bullet_html}</ul>' if bullet_html else ''}"
+        f'<figure class="{fit_class}"><img src="{image}" '
+        f'alt="{escape(slide.image_query or slide.title)}"></figure>'
     )
 
 

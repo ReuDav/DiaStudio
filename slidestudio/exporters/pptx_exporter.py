@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import tempfile
 import uuid
+from dataclasses import dataclass
 from pathlib import Path
 
 from PIL import Image
@@ -14,7 +15,9 @@ from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
 from pptx.oxml.ns import qn
 from pptx.util import Inches, Pt
 
+from .. import slide_plan as sp
 from ..models import Deck, Layout, Slide
+from ..slide_plan import Block, plan_slide
 from ..templates.themes import Theme, slide_palette
 from ..utils import hex_to_rgb, mix
 from .common import ExportResult, theme_font
@@ -30,6 +33,94 @@ GAP = Inches(0.55)
 
 # A python-pptx nem ismeri a WEBP-t, ezért azt ideiglenes JPEG-gé alakítjuk.
 _PPTX_IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".bmp", ".tif", ".tiff"}
+
+
+@dataclass(frozen=True)
+class Box:
+    """Egy szövegdoboz helye hüvelykben, a tartalom tetejéhez képest."""
+
+    top: float
+    width: float
+    height: float
+    size: int = 0
+    color: str = "ink"
+    bold: bool = False
+    line_spacing: float = 1.2
+    space_after: int = 14
+    # Más hely, ha a felsorolás miatt a tartalom feljebb kezdődik.
+    raised_top: float | None = None
+
+
+@dataclass(frozen=True)
+class Frame:
+    top: float
+    boxes: dict[str, Box]
+    raised_top: float | None = None
+
+
+_FULL = 11.433  # a margók közti teljes szélesség
+_RULE = Box(0, 0.56, 3)
+_HEAD = {
+    sp.RULE: Box(0, 0.5, 2.5),
+    sp.TITLE: Box(0.18, _FULL, 1.0, 30, bold=True),
+    sp.BULLETS: Box(1.45, 10.3, 4.2, 17),
+    sp.COLUMNS: Box(1.45, 0, 4.2, 16),
+}
+_IMAGE = Frame(
+    2.25,
+    {
+        sp.TITLE: Box(0, 0, 1.4, 26, bold=True),
+        sp.BULLETS: Box(1.6, 0, 3.0, 15, space_after=11),
+    },
+)
+
+_FRAMES: dict[Layout, Frame] = {
+    Layout.TITLE: Frame(
+        2.45,
+        {
+            sp.RULE: _RULE,
+            sp.TITLE: Box(0.32, 9.8, 1.7, 40, bold=True),
+            sp.SUBTITLE: Box(2.02, 8.4, 0.8, 18, "muted"),
+            sp.BULLETS: Box(2.05, 10.4, 2.7, 16, space_after=7),
+            sp.AUTHOR: Box(2.82, 8.4, 0.5, 12, "muted", raised_top=5.6),
+        },
+        raised_top=1.0,
+    ),
+    Layout.SECTION: Frame(
+        2.05,
+        {
+            sp.NUMBER: Box(0, 2.0, 0.4, 13, "accent", bold=True),
+            sp.RULE: Box(0.5, 0.56, 3),
+            sp.TITLE: Box(0.9, 10.4, 2.6, 34, bold=True),
+            sp.LEDE: Box(3.05, 9.5, 0.8, 15, "muted"),
+            sp.BULLETS: Box(2.45, 10.4, 3.2, 16, space_after=8),
+        },
+        raised_top=0.75,
+    ),
+    Layout.QUOTE: Frame(
+        1.75,
+        {
+            sp.QUOTE_MARK: Box(0, 1.2, 0.9, 54, "accent", bold=True),
+            sp.QUOTE: Box(0.95, 9.8, 2.9, 26, line_spacing=1.25),
+            sp.SOURCE: Box(4.0, 9.8, 0.5, 12, "muted"),
+        },
+    ),
+    Layout.CLOSING: Frame(
+        2.85,
+        {
+            sp.RULE: _RULE,
+            sp.TITLE: Box(0.32, 9.8, 1.2, 34, bold=True),
+            sp.LEDE: Box(1.42, 8.6, 0.7, 15, "muted"),
+            sp.BULLETS: Box(1.95, 10.4, 3.3, 16, space_after=8),
+            sp.AUTHOR: Box(2.1, 8.6, 0.5, 12, "muted", raised_top=5.4),
+        },
+        raised_top=1.2,
+    ),
+    Layout.IMAGE_LEFT: _IMAGE,
+    Layout.IMAGE_RIGHT: _IMAGE,
+    Layout.TWO_COLUMN: Frame(0.85, _HEAD),
+    Layout.CONTENT: Frame(0.85, _HEAD),
+}
 
 
 class PptxExportError(RuntimeError):
@@ -89,151 +180,74 @@ class _PptxBuilder:
         background.solid()
         background.fore_color.rgb = self.background
 
-        if model.layout is Layout.TITLE:
-            self._title_slide(slide, model)
-        elif model.layout is Layout.SECTION:
-            self._section_slide(slide, model, index)
-        elif model.layout is Layout.QUOTE:
-            self._quote_slide(slide, model)
-        elif model.layout is Layout.CLOSING:
-            self._closing_slide(slide, model)
-        elif model.layout is Layout.TWO_COLUMN:
-            self._columns_slide(slide, model)
-        elif model.layout in (Layout.IMAGE_LEFT, Layout.IMAGE_RIGHT):
-            self._image_slide(slide, model)
-        else:
-            self._content_slide(slide, model)
+        plan = plan_slide(model, self.deck, index)
+        frame = _FRAMES[model.layout]
+        raised = plan.raised and frame.raised_top is not None
+        origin = Inches(frame.raised_top if raised else frame.top)
+        for block in plan.author_last():
+            if block.role == sp.IMAGE:
+                self._image(slide, model, plan.image_left)
+                continue
+            box = frame.boxes[block.role]
+            offset = box.raised_top if raised and box.raised_top is not None else box.top
+            # A címdián az alcím lejjebb tolja a felsorolást.
+            if block.role == sp.BULLETS and plan.get(sp.SUBTITLE):
+                offset += 0.75
+            self._place(slide, block, box, origin + Inches(offset), plan)
         self._page_number(slide, index + 1, total)
 
-    # ---------- elrendezések ----------
+    # ---------- elemek elhelyezése ----------
 
-    def _title_slide(self, slide, model: Slide) -> None:
-        # Vázlatpontokkal feljebb kezdünk, hogy a felsorolás is kiférjen.
-        top = Inches(1.0) if model.bullets else Inches(2.45)
-        self._rule(slide, MARGIN_X, top, Inches(0.56), Pt(3))
-        self._text(
-            slide,
-            model.title,
-            MARGIN_X,
-            top + Inches(0.32),
-            Inches(9.8),
-            Inches(1.7),
-            40,
-            self.ink,
-            bold=True,
-        )
-        if self.deck.subtitle:
-            self._text(
-                slide,
-                self.deck.subtitle,
-                MARGIN_X,
-                top + Inches(2.02),
-                Inches(8.4),
-                Inches(0.8),
-                18,
-                self.muted,
-            )
-        self._bullets(
-            slide,
-            model.bullets,
-            MARGIN_X,
-            top + Inches(2.8 if self.deck.subtitle else 2.05),
-            Inches(10.4),
-            Inches(2.7),
-            16,
-            space_after=7,
-        )
-        if self.deck.author:
-            self._text(
-                slide,
-                self.deck.author,
-                MARGIN_X,
-                top + Inches(5.6 if model.bullets else 2.82),
-                Inches(8.4),
-                Inches(0.5),
-                12,
-                self.muted,
-            )
-
-    def _section_slide(self, slide, model: Slide, index: int) -> None:
-        several = len(model.bullets) > 1
-        lift = Inches(1.3) if several else Inches(0)
-        self._text(
-            slide,
-            f"{index + 1:02d}",
-            MARGIN_X,
-            Inches(2.05) - lift,
-            Inches(2.0),
-            Inches(0.4),
-            13,
-            self.accent,
-            bold=True,
-        )
-        self._rule(slide, MARGIN_X, Inches(2.55) - lift, Inches(0.56), Pt(3))
-        self._text(
-            slide,
-            model.title,
-            MARGIN_X,
-            Inches(2.95) - lift,
-            Inches(10.4),
-            Inches(2.6),
-            34,
-            self.ink,
-            bold=True,
-        )
-        if several:
+    def _place(self, slide, block: Block, box: Box, top: int, plan) -> None:
+        left, width = MARGIN_X, Inches(box.width)
+        if sp.IMAGE in plan.roles:
+            left += IMAGE_W + GAP if plan.image_left else 0
+            width = CONTENT_W - IMAGE_W - GAP
+        height = Inches(box.height)
+        if block.role == sp.RULE:
+            # Díszvonalnál a doboz magassága pontban értendő.
+            self._rule(slide, left, top, width, Pt(box.height))
+        elif block.role == sp.BULLETS:
             self._bullets(
                 slide,
-                model.bullets,
-                MARGIN_X,
-                Inches(3.2),
-                Inches(10.4),
-                Inches(3.2),
-                16,
-                space_after=8,
+                list(block.items),
+                left,
+                top,
+                width,
+                height,
+                box.size,
+                space_after=box.space_after,
             )
-        elif model.bullets:
+        elif block.role == sp.COLUMNS:
+            gap = Inches(0.6)
+            column_w = (CONTENT_W - gap) / 2
+            for column, items in enumerate(block.columns):
+                self._bullets(
+                    slide,
+                    list(items),
+                    left + column * (column_w + gap),
+                    top,
+                    column_w,
+                    height,
+                    box.size,
+                )
+        else:
             self._text(
                 slide,
-                model.bullets[0],
-                MARGIN_X,
-                Inches(5.1),
-                Inches(9.5),
-                Inches(0.8),
-                15,
-                self.muted,
+                block.text,
+                left,
+                top,
+                width,
+                height,
+                box.size,
+                getattr(self, box.color),
+                bold=box.bold,
+                line_spacing=box.line_spacing,
             )
 
-    def _content_slide(self, slide, model: Slide) -> None:
-        self._rule(slide, MARGIN_X, MARGIN_TOP, Inches(0.5), Pt(2.5))
-        self._text(
-            slide,
-            model.title,
-            MARGIN_X,
-            MARGIN_TOP + Inches(0.18),
-            CONTENT_W,
-            Inches(1.0),
-            30,
-            self.ink,
-            bold=True,
-        )
-        self._bullets(
-            slide,
-            model.bullets,
-            MARGIN_X,
-            MARGIN_TOP + Inches(1.45),
-            Inches(10.3),
-            Inches(4.2),
-            17,
-        )
-
-    def _image_slide(self, slide, model: Slide) -> None:
-        image_left = model.layout is Layout.IMAGE_LEFT
+    def _image(self, slide, model: Slide, image_left: bool) -> None:
         image_x = MARGIN_X if image_left else SLIDE_W - MARGIN_X - IMAGE_W
-        text_x = MARGIN_X + (IMAGE_W + GAP if image_left else 0)
-        text_w = CONTENT_W - IMAGE_W - GAP
         image_h = SLIDE_H - MARGIN_TOP - Inches(0.55)
-
         if model.image_path and Path(model.image_path).is_file():
             self._picture_fill(
                 slide,
@@ -247,142 +261,6 @@ class _PptxBuilder:
         else:
             self._box(slide, image_x, MARGIN_TOP, IMAGE_W, image_h, self.surface)
             self._rule(slide, image_x, MARGIN_TOP, Pt(3), image_h)
-
-        top = Inches(2.25)
-        self._text(
-            slide,
-            model.title,
-            text_x,
-            top,
-            text_w,
-            Inches(1.4),
-            26,
-            self.ink,
-            bold=True,
-        )
-        self._bullets(
-            slide,
-            model.bullets,
-            text_x,
-            top + Inches(1.6),
-            text_w,
-            Inches(3.0),
-            15,
-            space_after=11,
-        )
-
-    def _columns_slide(self, slide, model: Slide) -> None:
-        self._rule(slide, MARGIN_X, MARGIN_TOP, Inches(0.5), Pt(2.5))
-        self._text(
-            slide,
-            model.title,
-            MARGIN_X,
-            MARGIN_TOP + Inches(0.18),
-            CONTENT_W,
-            Inches(1.0),
-            30,
-            self.ink,
-            bold=True,
-        )
-        gap = Inches(0.6)
-        column_w = (CONTENT_W - gap) / 2
-        half = (len(model.bullets) + 1) // 2
-        for column, bullets in enumerate(
-            (model.bullets[:half], model.bullets[half:])
-        ):
-            self._bullets(
-                slide,
-                bullets,
-                MARGIN_X + column * (column_w + gap),
-                MARGIN_TOP + Inches(1.45),
-                column_w,
-                Inches(4.2),
-                16,
-            )
-
-    def _quote_slide(self, slide, model: Slide) -> None:
-        self._text(
-            slide,
-            "\u201c",
-            MARGIN_X,
-            Inches(1.75),
-            Inches(1.2),
-            Inches(0.9),
-            54,
-            self.accent,
-            bold=True,
-        )
-        quote_text = " ".join(model.bullets) or model.notes or model.title
-        self._text(
-            slide,
-            quote_text,
-            MARGIN_X,
-            Inches(2.7),
-            Inches(9.8),
-            Inches(2.9),
-            26,
-            self.ink,
-            line_spacing=1.25,
-        )
-        self._text(
-            slide,
-            model.title,
-            MARGIN_X,
-            Inches(5.75),
-            Inches(9.8),
-            Inches(0.5),
-            12,
-            self.muted,
-        )
-
-    def _closing_slide(self, slide, model: Slide) -> None:
-        several = len(model.bullets) > 1
-        top = Inches(1.2) if several else Inches(2.85)
-        self._rule(slide, MARGIN_X, top, Inches(0.56), Pt(3))
-        self._text(
-            slide,
-            model.title,
-            MARGIN_X,
-            top + Inches(0.32),
-            Inches(9.8),
-            Inches(1.2),
-            34,
-            self.ink,
-            bold=True,
-        )
-        if several:
-            self._bullets(
-                slide,
-                model.bullets,
-                MARGIN_X,
-                top + Inches(1.95),
-                Inches(10.4),
-                Inches(3.3),
-                16,
-                space_after=8,
-            )
-        elif model.bullets:
-            self._text(
-                slide,
-                model.bullets[0],
-                MARGIN_X,
-                top + Inches(1.42),
-                Inches(8.6),
-                Inches(0.7),
-                15,
-                self.muted,
-            )
-        if self.deck.author:
-            self._text(
-                slide,
-                self.deck.author,
-                MARGIN_X,
-                top + Inches(5.4 if several else 2.1),
-                Inches(8.6),
-                Inches(0.5),
-                12,
-                self.muted,
-            )
 
     # ---------- építőelemek ----------
 

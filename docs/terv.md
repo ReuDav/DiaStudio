@@ -8,8 +8,8 @@ meglegyen. Az állapotot minden fázis végén frissíteni kell.
 | Fázis | Tartalom | Állapot |
 | --- | --- | --- |
 | 2a | Adatvesztést és rossz generálást okozó hibák | kész |
-| 2b | A főablak szétbontása viselkedésváltozás nélkül | folyamatban |
-| 3 | Négylépéses felület | hátravan |
+| 2b | A főablak szétbontása viselkedésváltozás nélkül | kész |
+| 3 | Négylépéses felület | folyamatban |
 | 4 | Generálás: vázlat-jóváhagyás, összes dia és egyesével | hátravan |
 | 5 | Képkeresés Unsplash/Pixabay helyett | hátravan |
 | 6 | Tesztek, README, végső ellenőrzés | hátravan |

@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QSize, Qt, QThread, QTimer, Signal
+from PySide6.QtCore import QEvent, QSize, Qt, QTimer
 from PySide6.QtGui import QIcon, QKeySequence, QPixmap, QShortcut
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -13,7 +13,6 @@ from PySide6.QtWidgets import (
     QButtonGroup,
     QComboBox,
     QDialog,
-    QFileDialog,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -34,27 +33,16 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..config import EXPORT_DIR, PROJECTS_DIR, Settings
+from ..config import Settings
 from ..exporters import (
-    export_handout,
-    export_html,
-    export_package,
-    export_pdf,
-    export_pptx,
-    export_quiz,
-    question_count,
-    quiz_filenames,
-    safe_filename,
     slide_minutes,
 )
 from ..history import DeckHistory
 from ..images import (
     ImageService,
     attribution_html,
-    ensure_placeholders,
     provider_label,
 )
-from ..llm import OllamaClient, SlideEditRequest
 from ..models import (
     Deck,
     ImageFit,
@@ -68,120 +56,28 @@ from ..models import (
 )
 from ..project import (
     PROJECT_SUFFIX,
-    ProjectError,
-    default_project_path,
-    load_project,
-    project_fingerprint,
-    save_project,
-    with_project_suffix,
 )
-from ..slide_target import SlideTarget
-from ..templates.themes import THEMES, get_theme, theme_choices
-from .generate_dialog import GenerateDialog
+from ..templates.themes import get_theme, theme_choices
+from .controllers import (
+    AI_ACTIONS,
+    AIController,
+    ExportController,
+    ProjectController,
+    SaveController,
+)
+from .controllers.project_controller import starter_deck
 from .image_dialog import ImageSearchDialog
 from .presenter import PresenterWindow
 from .preview import SlidePreview, slide_pixmap
-from ..quality import check_deck, plan_summary
+from ..quality import plan_summary
 from .export_check import ExportCheckDialog
 from .quiz_picker import QuizPickerDialog
-from .recent_projects import RecentProjectsDialog
-from .settings_dialog import SettingsDialog, _OllamaCheckWorker
+from .settings_dialog import SettingsDialog
 from .slide_ai import SlideAIWorker
-from .uithemes import UI_THEMES, build_stylesheet, get_ui_palette, ui_theme_choices
+from .uithemes import build_stylesheet, get_ui_palette, ui_theme_choices
 from .widgets import ColorField, LayoutPicker, hint_label, section_label
 
-AI_ACTIONS: list[tuple[str, str]] = [
-    ("regenerate", "Újragenerálás"),
-    ("shorten", "Tömörítés"),
-    ("expand", "Bővítés"),
-    ("rephrase", "Átfogalmazás"),
-    ("notes", "Előadói jegyzet"),
-    ("questions", "Ellenőrző kérdések"),
-]
-
 _AUTOSAVE_INTERVAL_MS = 30_000
-AUTOSAVE_PATH = PROJECTS_DIR / "autosave.diastudio.json"
-
-
-class _ExportWorker(QThread):
-    """Egy exportművelet a háttérben: diasor, tananyag vagy teljes csomag."""
-
-    succeeded = Signal(object)
-    failed = Signal(str)
-
-    def __init__(
-        self,
-        kind: str,
-        deck: Deck,
-        theme,
-        path: str,
-        parent: QWidget | None = None,
-    ) -> None:
-        super().__init__(parent)
-        self.kind = kind
-        self.deck = deck
-        self.theme = theme
-        self.path = path
-
-    def run(self) -> None:  # pragma: no cover - fájlművelet
-        try:
-            ensure_placeholders(self.deck, self.theme)
-            if self.kind == "package":
-                results = export_package(self.deck, self.path, self.theme)
-            elif self.kind in ("teacher", "student"):
-                results = [
-                    export_handout(
-                        self.deck, self.path, teacher=self.kind == "teacher"
-                    )
-                ]
-            elif self.kind in ("quiz-teacher", "quiz-student"):
-                results = [
-                    export_quiz(
-                        self.deck,
-                        self.path,
-                        teacher=self.kind == "quiz-teacher",
-                    )
-                ]
-            else:
-                exporter = {
-                    "pptx": export_pptx,
-                    "html": export_html,
-                    "pdf": export_pdf,
-                }[self.kind]
-                results = [exporter(self.deck, self.path, self.theme)]
-        except Exception as exc:
-            self.failed.emit(str(exc))
-            return
-        self.succeeded.emit(results)
-
-
-class _AutosaveWorker(QThread):
-    """Automatikus mentés háttérszálon, hogy a kép-beágyazás ne akassza meg a felületet."""
-
-    saved = Signal(str)
-    failed = Signal(str)
-
-    def __init__(
-        self,
-        deck: Deck,
-        settings: Settings,
-        path: Path,
-        fingerprint: str,
-        parent: QWidget | None = None,
-    ) -> None:
-        super().__init__(parent)
-        self.deck = deck
-        self.settings = settings
-        self.path = path
-        self.fingerprint = fingerprint
-
-    def run(self) -> None:  # pragma: no cover - fájlművelet
-        try:
-            save_project(self.deck, self.settings, self.path)
-        except (OSError, ProjectError) as exc:
-            self.failed.emit(str(exc))
-            return
-        self.saved.emit(self.fingerprint)
 
 
 class MainWindow(QMainWindow):
@@ -189,7 +85,7 @@ class MainWindow(QMainWindow):
         super().__init__(parent)
         self.settings = settings.normalized()
         self.theme = get_theme(self.settings.theme)
-        self.deck: Deck = _starter_deck()
+        self.deck: Deck = starter_deck()
         self.history = DeckHistory()
         self._index = 0
         self._loading = False
@@ -198,17 +94,20 @@ class MainWindow(QMainWindow):
         self._last_snapshot = 0.0
         self._zoom: float | None = None
         self._pending_drag_snapshot: dict | None = None
-        self._export_worker: _ExportWorker | None = None
-        self._ai_worker: SlideAIWorker | None = None
-        # Melyik diára indult az AI-művelet (közben a tanár máshová léphet).
-        self._ai_target: SlideTarget | None = None
         # Diasorcserénél nő: régi művelet eredménye ne kerülhessen az új diasorba.
         self._document_id = 0
-        self._ollama_worker: _OllamaCheckWorker | None = None
         self._presenter: PresenterWindow | None = None
-        self._autosave_worker: _AutosaveWorker | None = None
-        # Az utoljára lemezre írt tartalom ujjlenyomata – változatlanul nem mentünk újra.
-        self._autosave_fingerprint = ""
+
+        # A párbeszédek és a szál osztálya itt, híváskor oldódik fel: így egy helyen
+        # cserélhető (a tesztek is ezt használják).
+        self.project = ProjectController(self)
+        self.saving = SaveController(self)
+        self.ai = AIController(self, make_worker=lambda *a, **k: SlideAIWorker(*a, **k))
+        self.export = ExportController(
+            self,
+            make_check=lambda *a, **k: ExportCheckDialog(*a, **k),
+            make_picker=lambda *a, **k: QuizPickerDialog(*a, **k),
+        )
 
         self.setMinimumSize(1120, 720)
         self.resize(1400, 880)
@@ -218,13 +117,13 @@ class MainWindow(QMainWindow):
         self._update_history_buttons()
         self._update_window_title()
         self.status.setText("Kész. Generálj diasort az Ollamával, vagy szerkeszd a diát.")
-        QTimer.singleShot(350, self._check_ollama)
+        QTimer.singleShot(350, self.ai.check_ollama)
 
         self._autosave_timer = QTimer(self)
         self._autosave_timer.setInterval(_AUTOSAVE_INTERVAL_MS)
-        self._autosave_timer.timeout.connect(self._autosave)
+        self._autosave_timer.timeout.connect(self.saving.autosave)
         self._autosave_timer.start()
-        QTimer.singleShot(600, self._maybe_restore_autosave)
+        QTimer.singleShot(600, self.saving.maybe_restore_autosave)
         if self._is_starter_deck():
             QTimer.singleShot(0, self._focus_topic)
 
@@ -259,13 +158,13 @@ class MainWindow(QMainWindow):
 
         QShortcut(QKeySequence.StandardKey.Undo, self, activated=self._undo)
         QShortcut(QKeySequence.StandardKey.Redo, self, activated=self._redo)
-        QShortcut(QKeySequence("Ctrl+S"), self, activated=lambda: self._save_project())
+        QShortcut(QKeySequence("Ctrl+S"), self, activated=lambda: self.saving.save())
         QShortcut(
             QKeySequence("Ctrl+Shift+S"),
             self,
-            activated=lambda: self._save_project(save_as=True),
+            activated=lambda: self.saving.save(save_as=True),
         )
-        QShortcut(QKeySequence("Ctrl+O"), self, activated=self._open_project)
+        QShortcut(QKeySequence("Ctrl+O"), self, activated=self.project.open_dialog)
         QShortcut(QKeySequence("Ctrl+N"), self, activated=self._add_slide)
         QShortcut(QKeySequence("Ctrl+Shift+P"), self, activated=self._present)
         QShortcut(QKeySequence(Qt.Key.Key_Delete), self, activated=self._delete_shortcut)
@@ -327,13 +226,13 @@ class MainWindow(QMainWindow):
         self.project_button.setText("Projekt")
         self.project_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         menu = QMenu(self.project_button)
-        menu.addAction("Új projekt", self._new_project)
-        menu.addAction("Megnyitás…", self._open_project)
-        recent = menu.addAction("Legutóbbi projektek…", self._open_recent_projects)
+        menu.addAction("Új projekt", self.project.new_project)
+        menu.addAction("Megnyitás…", self.project.open_dialog)
+        recent = menu.addAction("Legutóbbi projektek…", self.project.open_recent)
         recent.setShortcut(QKeySequence("Ctrl+Shift+O"))
         menu.addSeparator()
-        menu.addAction("Mentés", lambda: self._save_project())
-        menu.addAction("Mentés másként…", lambda: self._save_project(save_as=True))
+        menu.addAction("Mentés", lambda: self.saving.save())
+        menu.addAction("Mentés másként…", lambda: self.saving.save(save_as=True))
         self.project_button.setMenu(menu)
         row.addWidget(self.project_button)
         return bar
@@ -450,7 +349,7 @@ class MainWindow(QMainWindow):
         ai_menu = QMenu(self.ai_button)
         for action, label in AI_ACTIONS:
             ai_menu.addAction(
-                label, lambda checked=False, value=action: self._start_slide_ai(value)
+                label, lambda checked=False, value=action: self.ai.start_slide_ai(value)
             )
         self.ai_button.setMenu(ai_menu)
         head.addWidget(self.ai_button)
@@ -654,11 +553,11 @@ class MainWindow(QMainWindow):
         ai_row.setSpacing(6)
         suggest = QPushButton("Jegyzet javaslata (AI)")
         suggest.setObjectName("Mini")
-        suggest.clicked.connect(lambda: self._start_slide_ai("notes"))
+        suggest.clicked.connect(lambda: self.ai.start_slide_ai("notes"))
         ask = QPushButton("Kérdések (AI)")
         ask.setObjectName("Mini")
         ask.setToolTip("Két ellenőrző kérdés és a hozzájuk tartozó válasz készítése")
-        ask.clicked.connect(lambda: self._start_slide_ai("questions"))
+        ask.clicked.connect(lambda: self.ai.start_slide_ai("questions"))
         ai_row.addWidget(suggest)
         ai_row.addWidget(ask)
         layout.addLayout(ai_row)
@@ -753,7 +652,7 @@ class MainWindow(QMainWindow):
         generate = QPushButton("Diasor generálása")
         generate.setObjectName("Primary")
         generate.setToolTip("Teljes diasor készítése Ollamával")
-        generate.clicked.connect(self._generate)
+        generate.clicked.connect(self.ai.generate_deck)
         row.addWidget(generate)
 
         settings_button = QPushButton("Beállítások")
@@ -786,25 +685,25 @@ class MainWindow(QMainWindow):
         self.export_button.setObjectName("Export")
         self.export_button.setToolTip("Diasor vagy teljes tananyag exportálása")
         export_menu = QMenu(self.export_button)
-        export_menu.addAction("Diasor – PPTX", lambda: self._export("pptx"))
-        export_menu.addAction("Diasor – PDF", lambda: self._export("pdf"))
-        export_menu.addAction("Diasor – HTML", lambda: self._export("html"))
+        export_menu.addAction("Diasor – PPTX", lambda: self.export.export_deck("pptx"))
+        export_menu.addAction("Diasor – PDF", lambda: self.export.export_deck("pdf"))
+        export_menu.addAction("Diasor – HTML", lambda: self.export.export_deck("html"))
         export_menu.addSeparator()
         export_menu.addAction(
-            "Tanári forgatókönyv…", lambda: self._export_handout(teacher=True)
+            "Tanári forgatókönyv…", lambda: self.export.export_handout(teacher=True)
         )
         export_menu.addAction(
-            "Tanulói kivonat…", lambda: self._export_handout(teacher=False)
+            "Tanulói kivonat…", lambda: self.export.export_handout(teacher=False)
         )
         export_menu.addSeparator()
         export_menu.addAction(
-            "Kérdésbank – tanári példány…", lambda: self._export_quiz(teacher=True)
+            "Kérdésbank – tanári példány…", lambda: self.export.export_quiz(teacher=True)
         )
         export_menu.addAction(
-            "Kérdésbank – tanulói példány…", lambda: self._export_quiz(teacher=False)
+            "Kérdésbank – tanulói példány…", lambda: self.export.export_quiz(teacher=False)
         )
         export_menu.addSeparator()
-        export_menu.addAction("Tananyag-csomag…", self._export_package)
+        export_menu.addAction("Tananyag-csomag…", self.export.export_package)
         self.export_button.setMenu(export_menu)
         row.addWidget(self.export_button)
         return bar
@@ -1423,90 +1322,13 @@ class MainWindow(QMainWindow):
         self._presenter = window
         window.showFullScreen()
 
-    # ------------------------------------------------------------ AI
+    # ------------------------------------------------------------ vezérlők
 
     def _start_slide_ai(self, action: str) -> None:
-        if self._ai_worker is not None and self._ai_worker.isRunning():
-            return
-        slide = self._slide
-        if slide is None:
-            return
-        request = SlideEditRequest(
-            action=action,
-            slide=slide.model_dump(mode="json"),
-            deck_title=self.deck.title,
-            index=self._index,
-            total=len(self.deck.slides),
-            language=self.settings.language,
-        )
-        label = dict(AI_ACTIONS).get(action, action)
-        self.ai_button.setEnabled(False)
-        self._set_busy(f"AI: {label} – az Ollama dolgozik…")
+        self.ai.start_slide_ai(action)
 
-        self._ai_target = SlideTarget(self.deck, self._index, self._document_id)
-        worker = SlideAIWorker(self.settings, request, self)
-        worker.succeeded.connect(self._on_ai_success)
-        worker.failed.connect(self._on_ai_failed)
-        worker.finished.connect(self._on_ai_finished)
-        worker.finished.connect(worker.deleteLater)
-        self._ai_worker = worker
-        worker.start()
-
-    def _on_ai_success(self, result, action: str) -> None:
-        target = self._ai_target
-        index = target.find(self.deck, self._document_id) if target else None
-        if target is None or index is None:
-            self.status.setText(
-                "Az AI-művelet elkészült, de a dia már nincs a diasorban, "
-                "ezért nem írtam felül semmit."
-            )
-            return
-        slide = self.deck.slides[index]
-        if target.edited_since_start(slide, action) and not self._confirm_ai_overwrite(
-            index
-        ):
-            self.status.setText("A kézi módosításod maradt, az AI-változatot elvetettem.")
-            return
-        self._push_history(force=True)
-        if action == "notes":
-            slide.notes = result.notes
-        elif action == "questions":
-            slide.questions = result.questions
-            slide.answers = result.answers
-        else:
-            slide.title = result.title
-            slide.bullets = result.bullets
-            if result.image_query:
-                slide.image_query = result.image_query
-        self._mark_dirty()
-        if index == self._index:
-            self._load_slide(index)
-        self._update_filmstrip_item(index)
-        self._update_minutes_hint()
-        self._update_history_buttons()
-        label = dict(AI_ACTIONS).get(action, action)
-        self.status.setText(f"AI: {label} kész – {index + 1}. dia.")
-
-    def _confirm_ai_overwrite(self, index: int) -> bool:
-        answer = QMessageBox.question(
-            self,
-            "A diát közben szerkesztetted",
-            f"Amíg az AI dolgozott, kézzel módosítottad a(z) {index + 1}. diát.\n"
-            "Lecseréljem a módosításodat az AI változatára?",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.No,
-        )
-        return answer == QMessageBox.StandardButton.Yes
-
-    def _on_ai_failed(self, message: str) -> None:
-        QMessageBox.warning(self, "AI-művelet sikertelen", message)
-        self.status.setText("Az AI-művelet nem sikerült.")
-
-    def _on_ai_finished(self) -> None:
-        self._ai_worker = None
-        self._ai_target = None
-        self.ai_button.setEnabled(True)
-        self._set_idle()
+    def _confirm_export(self, action: str) -> bool:
+        return self.export.confirm_export(action)
 
     # ------------------------------------------------------------ eszközök
 
@@ -1523,23 +1345,7 @@ class MainWindow(QMainWindow):
         self.status_dot.setStyleSheet(f"color: {color}; font-size: 11pt;")
         self.status_dot.setToolTip(tooltip)
 
-    def _check_ollama(self) -> None:
-        if self._ollama_worker is not None and self._ollama_worker.isRunning():
-            return
-        self._set_status_dot(
-            "#C79A2E", f"Ollama: kapcsolódás ({self.settings.ollama_url})…"
-        )
-        client = OllamaClient.from_settings(self.settings)
-        worker = _OllamaCheckWorker(client)
-        worker.result.connect(self._on_ollama_result)
-        self._ollama_worker = worker
-        worker.start()
-
-    def _on_ollama_result(self, ok: bool, message: str) -> None:
-        self._set_status_dot("#2E9E5B" if ok else "#C4453B", message)
-        self._ollama_worker = None
-
-    # ------------------------------------------------------------ projekt
+    # ------------------------------------------------------------ dokumentum állapota
 
     def _mark_dirty(self) -> None:
         self._dirty = True
@@ -1555,142 +1361,8 @@ class MainWindow(QMainWindow):
             name = self.deck.title
         self.setWindowTitle(f"{prefix}{name} – DiaStudio")
 
-    def _save_project(self, save_as: bool = False) -> bool:
-        path = self._project_path
-        if save_as or path is None:
-            default = default_project_path(self.deck)
-            chosen, _filter = QFileDialog.getSaveFileName(
-                self,
-                "Projekt mentése",
-                str(default),
-                "DiaStudio projekt (*.diastudio.json)",
-            )
-            if not chosen:
-                return False
-            path = with_project_suffix(chosen)
-            # A fájlablak a kiterjesztés nélkül beírt névre nem kérdez rá.
-            if path != Path(chosen) and path.exists() and not self._confirm_replace(path):
-                return False
-        try:
-            saved = save_project(self.deck, self.settings, path)
-        except (OSError, ProjectError) as exc:
-            QMessageBox.warning(self, "Mentés sikertelen", str(exc))
-            return False
-        self._project_path = saved
-        self._dirty = False
-        self._clear_autosave()
-        self._update_window_title()
-        self.status.setText(f"Projekt mentve: {saved.name}")
-        return True
-
-    def _confirm_replace(self, path: Path) -> bool:
-        answer = QMessageBox.question(
-            self,
-            "Létező projekt",
-            f"Már van ilyen nevű projekt: {path.name}\nFelülírjam?",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.No,
-        )
-        return answer == QMessageBox.StandardButton.Yes
-
-    def _open_project(self) -> None:
-        if not self._confirm_discard():
-            return
-        chosen, _filter = QFileDialog.getOpenFileName(
-            self,
-            "Projekt megnyitása",
-            str(PROJECTS_DIR),
-            "DiaStudio projekt (*.diastudio.json *.json)",
-        )
-        if not chosen:
-            return
-        self._load_project_path(chosen)
-
-    def _open_recent_projects(self) -> None:
-        """Gyors váltás a korábbi projektek között, tantárgy/évfolyam szűréssel."""
-        if not self._confirm_discard():
-            return
-        dialog = RecentProjectsDialog(PROJECTS_DIR, self._project_path, self)
-        if dialog.exec() != QDialog.DialogCode.Accepted:
-            return
-        chosen = dialog.selected_path()
-        if chosen is not None:
-            self._load_project_path(chosen)
-
-    def _load_project_path(self, chosen: str | Path) -> bool:
-        """Egy konkrét projektfájl betöltése és a felület frissítése."""
-        try:
-            loaded = load_project(chosen)
-        except ProjectError as exc:
-            QMessageBox.warning(self, "Megnyitás sikertelen", str(exc))
-            return False
-
-        self.deck = loaded.deck
-        self._document_id += 1
-        self._project_path = Path(chosen)
-        self.history.clear()
-        self._dirty = False
-        self._last_snapshot = 0.0
-
-        meta = loaded.meta
-        if meta.get("theme") in THEMES:
-            self.settings.theme = str(meta["theme"])
-            self.theme = get_theme(self.settings.theme)
-            self.preview.set_theme(self.theme)
-        if meta.get("ui_theme") in UI_THEMES:
-            self.settings.ui_theme = str(meta["ui_theme"])
-            self._apply_ui_palette(self.settings.ui_theme)
-        if isinstance(meta.get("language"), str) and meta["language"]:
-            self.settings.language = str(meta["language"])
-        self._save_settings_quietly()
-
-        self._refresh_all(0)
-        self._update_history_buttons()
-        self._update_window_title()
-        message = f"Projekt megnyitva: {Path(chosen).name}"
-        if loaded.warnings:
-            message += " " + loaded.warnings[0]
-        self.status.setText(message)
-        return True
-
-    def _new_project(self) -> None:
-        if not self._confirm_discard():
-            return
-        self.deck = _starter_deck()
-        self._document_id += 1
-        self._project_path = None
-        self._dirty = False
-        self._last_snapshot = 0.0
-        self.history.clear()
-        self._clear_autosave()
-        self._refresh_all(0)
-        self._update_history_buttons()
-        self._update_window_title()
-        self.status.setText("Új, üres diasor.")
-
-    def _confirm_discard(self) -> bool:
-        if not self._dirty:
-            return True
-        answer = QMessageBox.question(
-            self,
-            "Mentetlen változások",
-            "A jelenlegi diasor nincs mentve. Mented bezárás előtt?",
-            QMessageBox.StandardButton.Save
-            | QMessageBox.StandardButton.Discard
-            | QMessageBox.StandardButton.Cancel,
-            QMessageBox.StandardButton.Save,
-        )
-        if answer == QMessageBox.StandardButton.Cancel:
-            return False
-        if answer == QMessageBox.StandardButton.Save:
-            return self._save_project()
-        return True
-
     def closeEvent(self, event) -> None:  # noqa: N802
-        running = (
-            self._ai_worker is not None and self._ai_worker.isRunning()
-        ) or self._export_busy()
-        if running:
+        if self.ai.busy() or self.export.busy():
             QMessageBox.information(
                 self,
                 "Folyamatban",
@@ -1698,43 +1370,14 @@ class MainWindow(QMainWindow):
             )
             event.ignore()
             return
-        if not self._confirm_discard():
+        if not self.saving.confirm_discard():
             event.ignore()
             return
         # A futó háttér-mentést be kell fejezni, különben a szál a kilépéskor megszakadna.
-        self._wait_for_autosave()
+        self.saving.wait_for_autosave()
         event.accept()
 
-    # ------------------------------------------------------------ generálás / export
-
-    def _generate(self) -> None:
-        if self._has_content():
-            answer = QMessageBox.question(
-                self,
-                "Diasor lecserélése",
-                "A generálás lecseréli a jelenlegi diasort (Ctrl+Z visszahozza).\n"
-                "Folytassam?",
-                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-                QMessageBox.StandardButton.No,
-            )
-            if answer != QMessageBox.StandardButton.Yes:
-                return
-        dialog = GenerateDialog(
-            self.settings,
-            self,
-            initial_topic="" if self._is_starter_deck() else self.deck.title,
-            initial_audience=self.deck.audience,
-            initial_minutes=self.deck.lesson_minutes,
-            initial_purpose=self.deck.purpose,
-        )
-        if dialog.exec() == QDialog.DialogCode.Accepted and dialog.deck is not None:
-            self._push_history(force=True)
-            self.deck = dialog.deck
-            self._document_id += 1
-            self._mark_dirty()
-            self._refresh_all(0)
-            self._update_history_buttons()
-            self.status.setText(dialog.report or "Diasor elkészült.")
+    # ------------------------------------------------------------ beállítások, ugrás
 
     def _open_settings(self) -> None:
         dialog = SettingsDialog(self.settings, self)
@@ -1755,11 +1398,8 @@ class MainWindow(QMainWindow):
         self._apply_ui_palette(self.settings.ui_theme)
         self._refresh_all(self._index)
         self._update_history_buttons()
-        self._check_ollama()
+        self.ai.check_ollama()
         self.status.setText("Beállítások mentve.")
-
-    def _export_busy(self) -> bool:
-        return self._export_worker is not None and self._export_worker.isRunning()
 
     def _jump_to_slide(self, index: int) -> None:
         """Ugrás a megadott diára (export előtti hiányosság-listából)."""
@@ -1771,36 +1411,6 @@ class MainWindow(QMainWindow):
             f"Ugrás: {index + 1}. dia – {self.deck.slides[index].title}"
         )
 
-    def _confirm_export(self, action: str) -> bool:
-        """Export előtti ellenőrzés: figyelmeztet, de nem tiltja le az exportot."""
-        issues = check_deck(self.deck)
-        if not issues:
-            return True
-        dialog = ExportCheckDialog(issues, action=action, parent=self)
-        dialog.jump_requested.connect(self._jump_to_slide)
-        accepted = dialog.exec() == QDialog.DialogCode.Accepted
-        fix = dialog.fix_requested
-        dialog.deleteLater()
-        if fix == "answers":
-            self._fix_missing_answers()
-            return False
-        if fix == "time":
-            self._focus_lesson_minutes()
-            return False
-        if not accepted:
-            self.status.setText(
-                f"Export elhalasztva – {len(issues)} hiányosság a listán."
-            )
-        return accepted
-
-    def _fix_missing_answers(self) -> None:
-        """A válasz nélküli kérdések pótlása a kérdésbank-választóban."""
-        picker = QuizPickerDialog(self.deck, only_missing=True, parent=self)
-        if picker.exec() != QDialog.DialogCode.Accepted:
-            return
-        self._apply_quiz_picker(picker.deck)
-        self.status.setText("Válaszok pótolva – indítsd újra az exportot.")
-
     def _focus_lesson_minutes(self) -> None:
         """Az óra hossza mező előtérbe hozása az időkeret-figyelmeztetésből."""
         self.tabs.setCurrentIndex(0)
@@ -1809,161 +1419,6 @@ class MainWindow(QMainWindow):
         self.status.setText(
             "Időkeret: állítsd be az óra hosszát a túllépés megszüntetéséhez."
         )
-
-    def _export(self, kind: str) -> None:
-        if self._export_busy():
-            return
-        if not self._confirm_export("diasor"):
-            return
-        extensions = {"pptx": ".pptx", "html": ".html", "pdf": ".pdf"}
-        filters = {
-            "pptx": "PowerPoint bemutató (*.pptx)",
-            "html": "HTML diasor (*.html)",
-            "pdf": "PDF dokumentum (*.pdf)",
-        }
-        EXPORT_DIR.mkdir(parents=True, exist_ok=True)
-        default_path = EXPORT_DIR / safe_filename(self.deck.title, extensions[kind])
-        chosen, _selected = QFileDialog.getSaveFileName(
-            self, "Exportálás", str(default_path), filters[kind]
-        )
-        if not chosen:
-            return
-
-        self._set_busy(f"{kind.upper()} exportálás…")
-        self._start_export_worker(kind, chosen)
-
-    def _on_export_success(self, results: list) -> None:
-        paths = [str(result.path) for result in results]
-        message = "Elkészült:\n" + "\n".join(paths)
-        notes = [result.note for result in results if result.note]
-        if notes:
-            message += "\n\nMegjegyzés: " + " ".join(notes)
-        QMessageBox.information(self, "Export kész", message)
-        if len(paths) == 1:
-            self.status.setText(f"Export kész – {Path(paths[0]).name}")
-        else:
-            self.status.setText(f"Tananyag-csomag kész – {len(paths)} fájl.")
-
-    def _on_export_failed(self, message: str) -> None:
-        QMessageBox.critical(self, "Sikertelen export", message)
-        self.status.setText("Az export nem sikerült.")
-
-    def _on_export_finished(self) -> None:
-        self._export_worker = None
-        self._set_idle()
-
-    def _start_export_worker(self, kind: str, path: str) -> None:
-        worker = _ExportWorker(
-            kind,
-            self.deck.model_copy_deep(),
-            self.theme,
-            path,
-            self,
-        )
-        worker.succeeded.connect(self._on_export_success)
-        worker.failed.connect(self._on_export_failed)
-        worker.finished.connect(self._on_export_finished)
-        worker.finished.connect(worker.deleteLater)
-        self._export_worker = worker
-        worker.start()
-
-    def _export_handout(self, *, teacher: bool) -> None:
-        if self._export_busy():
-            return
-        if not self._confirm_export(
-            "tanári forgatókönyv" if teacher else "tanulói kivonat"
-        ):
-            return
-        suffix = "tanari-jegyzet" if teacher else "tanulo-kivonat"
-        EXPORT_DIR.mkdir(parents=True, exist_ok=True)
-        stem = Path(safe_filename(self.deck.title, ".pdf")).stem
-        chosen, _selected = QFileDialog.getSaveFileName(
-            self,
-            "Tanári forgatókönyv mentése" if teacher else "Tanulói kivonat mentése",
-            str(EXPORT_DIR / f"{stem}-{suffix}.pdf"),
-            "PDF (*.pdf);;Nyomtatható HTML (*.html)",
-        )
-        if not chosen:
-            return
-        self._set_busy("Tananyag exportálása…")
-        self._start_export_worker("teacher" if teacher else "student", chosen)
-
-    def _export_quiz(self, *, teacher: bool) -> None:
-        """Kérdésbank/dolgozat export a diánkénti kérdésekből és válaszokból."""
-        if self._export_busy():
-            return
-        if not question_count(self.deck):
-            QMessageBox.information(
-                self,
-                "Nincs kérdés",
-                "Ebben a diasorban nincsenek ellenőrző kérdések.\n"
-                "A dia AI-menüjének „Ellenőrző kérdések” pontjával készíthetsz.",
-            )
-            return
-        if not self._confirm_export("kérdésbank"):
-            return
-        picker = QuizPickerDialog(self.deck, teacher=teacher, parent=self)
-        if picker.exec() != QDialog.DialogCode.Accepted:
-            return
-        self._apply_quiz_picker(picker.deck)
-        EXPORT_DIR.mkdir(parents=True, exist_ok=True)
-        tanar_name, tanulo_name = quiz_filenames(self.deck)
-        chosen, _selected = QFileDialog.getSaveFileName(
-            self,
-            "Kérdésbank mentése – tanári példány"
-            if teacher
-            else "Kérdésbank mentése – tanulói példány",
-            str(EXPORT_DIR / f"{tanar_name if teacher else tanulo_name}.pdf"),
-            "PDF (*.pdf);;Nyomtatható HTML (*.html)",
-        )
-        if not chosen:
-            return
-        self._set_busy("Kérdésbank exportálása…")
-        self._start_export_worker("quiz-teacher" if teacher else "quiz-student", chosen)
-
-    def _apply_quiz_picker(self, edited: Deck) -> None:
-        """A kérdésbank-választóban szerkesztett kérdések átvétele a projektbe."""
-        if len(edited.slides) != len(self.deck.slides):
-            return
-        changed = any(
-            live.questions != new.questions
-            or live.answers != new.answers
-            or live.in_quiz != new.in_quiz
-            for live, new in zip(self.deck.slides, edited.slides)
-        )
-        if not changed:
-            return
-        self._push_history(force=True)
-        for live, new in zip(self.deck.slides, edited.slides):
-            live.questions = list(new.questions)
-            live.answers = list(new.answers)
-            live.in_quiz = list(new.in_quiz)
-        self._mark_dirty()
-        slide = self._slide
-        if slide is not None:
-            self._loading = True
-            self.questions_edit.setPlainText("\n".join(slide.questions))
-            self.answers_edit.setPlainText("\n".join(slide.answers))
-            self._loading = False
-        self._refresh_preview()
-        self._update_minutes_hint()
-        self._update_history_buttons()
-
-    def _export_package(self) -> None:
-        if self._export_busy():
-            return
-        if not self._confirm_export("tananyag-csomag"):
-            return
-        EXPORT_DIR.mkdir(parents=True, exist_ok=True)
-        folder = QFileDialog.getExistingDirectory(
-            self, "Tananyag-csomag mappája", str(EXPORT_DIR)
-        )
-        if not folder:
-            return
-        self._set_busy("Tananyag-csomag készítése…")
-        self._start_export_worker("package", folder)
-
-    # ------------------------------------------------------------ automatikus mentés
 
     def _is_starter_deck(self) -> bool:
         if self._project_path is not None or self._dirty:
@@ -1985,83 +1440,6 @@ class MainWindow(QMainWindow):
         self.deck_title.setFocus()
         self.deck_title.selectAll()
 
-    def _autosave(self) -> None:
-        if not self._dirty or not self._has_content():
-            return
-        if self._autosave_worker is not None and self._autosave_worker.isRunning():
-            return
-        fingerprint = project_fingerprint(self.deck, self.settings)
-        if fingerprint == self._autosave_fingerprint:
-            # Semmi nem változott a legutóbbi mentés óta: nincs mit újraírni.
-            return
-        worker = _AutosaveWorker(
-            self.deck.model_copy_deep(),
-            self.settings.normalized(),
-            AUTOSAVE_PATH,
-            fingerprint,
-            self,
-        )
-        worker.saved.connect(self._on_autosave_saved)
-        worker.failed.connect(self._on_autosave_failed)
-        worker.finished.connect(self._on_autosave_finished)
-        worker.finished.connect(worker.deleteLater)
-        self._autosave_worker = worker
-        worker.start()
-
-    def _on_autosave_saved(self, fingerprint: str) -> None:
-        self._autosave_fingerprint = fingerprint
-
-    def _on_autosave_failed(self, message: str) -> None:
-        self.status.setText(f"Az automatikus mentés nem sikerült: {message}")
-
-    def _on_autosave_finished(self) -> None:
-        if self.sender() is self._autosave_worker:
-            self._autosave_worker = None
-
-    def _wait_for_autosave(self) -> None:
-        worker = self._autosave_worker
-        if worker is not None and worker.isRunning():
-            worker.wait(5000)
-
-    def _clear_autosave(self) -> None:
-        self._wait_for_autosave()
-        try:
-            if AUTOSAVE_PATH.is_file():
-                AUTOSAVE_PATH.unlink()
-        except OSError:
-            pass
-        self._autosave_fingerprint = ""
-
-    def _maybe_restore_autosave(self) -> None:
-        if self._dirty or self._project_path is not None:
-            return
-        if not AUTOSAVE_PATH.is_file():
-            return
-        answer = QMessageBox.question(
-            self,
-            "Korábbi munka",
-            "Találtam egy automatikusan mentett, be nem fejezett munkát.\n"
-            "Visszaállítsam?",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.Yes,
-        )
-        if answer != QMessageBox.StandardButton.Yes:
-            return
-        try:
-            loaded = load_project(AUTOSAVE_PATH)
-        except (ProjectError, OSError) as exc:
-            self.status.setText(f"A félbehagyott munka nem nyitható meg: {exc}")
-            return
-        self.deck = loaded.deck
-        self._document_id += 1
-        self.history.clear()
-        self._dirty = True
-        self._last_snapshot = 0.0
-        self._autosave_fingerprint = project_fingerprint(self.deck, self.settings)
-        self._refresh_all(0)
-        self._update_window_title()
-        self.status.setText("A korábbi, nem mentett munka visszaállítva.")
-
 
 def _vline() -> QFrame:
     line = QFrame()
@@ -2078,15 +1456,6 @@ def _layout_name(layout: Layout) -> str:
         if value is layout:
             return label
     return str(layout)
-
-
-def _starter_deck() -> Deck:
-    return Deck(
-        title="Új diasor",
-        subtitle="",
-        author="",
-        slides=[Slide(title="Új diasor", bullets=[], layout=Layout.TITLE)],
-    )
 
 
 __all__ = ["MainWindow", "AI_ACTIONS"]

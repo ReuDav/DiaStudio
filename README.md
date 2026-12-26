@@ -284,6 +284,7 @@ slidestudio/
   config.py                 Settings (.env betöltés/mentés, határok, mappák)
   history.py                visszavonás/újra verem (Qt nélkül, tesztelhető)
   project.py                .diastudio.json mentés/betöltés beágyazott képekkel
+  slide_plan.py             mi kerül a diára: a négy megjelenítő közös alapja
   slide_target.py           az AI-művelet céldiájának követése (Qt nélkül)
   quality.py                export előtti ellenőrzés: hiányosságok listája (Qt nélkül)
   models/deck.py            Pydantic: Deck, Slide, Layout, ImageFit, normalizálás
@@ -310,7 +311,8 @@ slidestudio/
     styles.py               kompatibilitási belépő (APP_STYLESHEET)
     widgets.py              vizuális elrendezés-választó, színmező, címkék
     preview.py              közös diarajzoló, zoom, helyben szerkesztés, miniatűr
-    main_window.py          filmstrip, füles szerkesztő, előnézet, export, projekt
+    main_window.py          a főablak: diasor állapota, mezők, előnézet
+    controllers/            projekt-, mentés-, AI- és exportvezérlő
     image_dialog.py         vízjelmentes képkereső rács letöltéssel
     presenter.py            teljes képernyős előadói nézet
     recent_projects.py      legutóbbi projektek listája tantárgy/évfolyam szűréssel
