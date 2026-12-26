@@ -12,6 +12,7 @@ from slidestudio.images import (
     ImageService,
     ProviderError,
     create_placeholder,
+    ensure_placeholders,
     optimize_image,
 )
 from slidestudio.models import Deck, Layout, Slide
@@ -166,3 +167,31 @@ def test_kulcs_nelkuli_szolgaltatas_placeholdert_ad(tmp_path):
     assert path.is_file()
     assert service.report.placeholders == 1
     assert path.parent == tmp_path / "placeholders"
+
+
+_LONG = "A fotoszintézis fényszakaszának részletes bemutatása"
+
+
+@pytest.mark.parametrize("titles", [(f"{_LONG}: első", f"{_LONG}: második"), ("Δ", "Ω")])
+def test_kulonbozo_cimu_diak_helyi_kepe_nem_irja_felul_egymast(tmp_path, titles):
+    """Regresszió: a rövidített, ékezet nélküli fájlnév két címnél is azonos lehet."""
+    theme = get_theme("minimal-light")
+    deck = Deck(title="T", slides=[Slide(title=t, layout=Layout.IMAGE_LEFT) for t in titles])
+    ensure_placeholders(deck, theme, tmp_path / "export")
+    first, second = (Path(slide.image_path) for slide in deck.slides)
+    assert first != second
+    assert first.read_bytes() != second.read_bytes()
+
+    service = ImageService(
+        Settings(), images_dir=tmp_path / "i", placeholders_dir=tmp_path / "p", providers=[]
+    )
+    assert len({service.find_image(title, theme).path for title in titles}) == 2
+
+
+def test_masik_tema_nem_festi_at_a_meglevo_helyi_kepet(tmp_path):
+    paths = []
+    for key in ("minimal-light", "minimal-ink"):
+        deck = Deck(title="T", slides=[Slide(title="Sejt", layout=Layout.IMAGE_LEFT)])
+        ensure_placeholders(deck, get_theme(key), tmp_path)
+        paths.append(deck.slides[0].image_path)
+    assert paths[0] != paths[1]

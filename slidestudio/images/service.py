@@ -458,8 +458,7 @@ class ImageService:
         return asset
 
     def _placeholder(self, query: str, theme: Theme) -> ImageAsset:
-        safe_name = slugify(query or "dia") or "dia"
-        destination = self.placeholders_dir / f"{safe_name}.webp"
+        destination = self.placeholders_dir / _placeholder_name(query, theme)
         return create_placeholder(
             destination,
             theme,
@@ -498,6 +497,12 @@ class ImageService:
             pass
 
 
+def _placeholder_name(label: str, theme: Theme) -> str:
+    """Címenként és témánként egyedi fájlnév, hogy két dia képe ne ütközzön."""
+    digest = hashlib.sha1(f"{label.strip()}|{theme.key}".encode("utf-8")).hexdigest()[:10]
+    return f"{slugify(label, fallback='dia')}-{digest}.webp"
+
+
 def _fold(text: str) -> str:
     return "".join(
         ch for ch in unicodedata.normalize("NFKD", text.lower()) if not unicodedata.combining(ch)
@@ -524,7 +529,7 @@ def ensure_placeholders(
             continue
         if slide.image_path and Path(slide.image_path).is_file() and not force:
             continue
-        destination = directory / f"{slugify(slide.image_query or slide.title or 'dia')}.webp"
+        destination = directory / _placeholder_name(slide.image_query or slide.title, theme)
         try:
             asset = create_placeholder(
                 destination, theme, label=slide.image_query or slide.title

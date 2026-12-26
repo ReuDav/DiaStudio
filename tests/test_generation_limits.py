@@ -84,6 +84,15 @@ def test_lezaratlan_json_sem_csuszik_at():
     assert len(caught.value.partial.slides) == 3
 
 
+def test_tuliras_csonka_vege_nem_dobja_el_a_kesz_diasort():
+    # A modell 7 diát kezdett 5 helyett: csak a felesleges rész szakadt félbe.
+    client = _Client(_answer(7)[:-12])
+    deck = DeckGenerator(client).generate(_request(5))
+
+    assert [slide.title for slide in deck.slides] == [f"Dia {i}" for i in range(1, 6)]
+    assert len(client.calls) == 1
+
+
 def test_kapcsolati_hiba_nem_indit_masodik_varakozast():
     client = _Client(OllamaError("Nem sikerült kapcsolódni"), _answer(3))
     with pytest.raises(OllamaError):

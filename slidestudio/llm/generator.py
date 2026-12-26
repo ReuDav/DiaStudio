@@ -153,7 +153,8 @@ class DeckGenerator:
                 # Az utolsó dia közepén szakadt meg: a fél dia nem számít késznek.
                 deck.slides = deck.slides[:-1]
                 budget = int(budget * 1.5)
-            if not truncated and len(deck.slides) >= count:
+            # Ha a modell túlírt, a kért diák csonka vég mellett is készen vannak.
+            if len(deck.slides) >= count:
                 return finalize_deck(deck, request)
             if deck.slides and len(deck.slides) > (len(partial.slides) if partial else 0):
                 partial = finalize_deck(deck, request)
